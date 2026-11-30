@@ -93,15 +93,11 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#72-实测闭环性能基准">7.2 实测闭环性能基准</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#73-安全停止全部进程注意---pidhost-保护">7.3 安全停止全部进程（注意 --pid=host 保护）</a>
+<li class="toctree-l3"><a class="reference internal" href="#73-安全停止全部进程">7.3 安全停止全部进程</a>
 </li>
 </ul>
 </li>
 </ul>
-</li>
-</ul>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">配置与 Apollo 12 适配记录</a>
 </li>
 </ul>
 <ul>
@@ -109,7 +105,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">示例视频与控制器</a>
+<li class="toctree-l1"><a class="reference internal" href="../videos/">演示截图与视频</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">改进控制器</a>
 </li>
 </ul>
 <ul>
@@ -117,7 +117,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../deployment_introduction/">网络与部署原理</a>
+<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>
 </li>
 </ul>
 </div>
@@ -333,7 +337,9 @@ sudo<span class="w"> </span>nvidia-ctk<span class="w"> </span>runtime<span class
 sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>docker
 </code></pre></div>
 <blockquote>
-<p><strong>网络提示</strong>：若终端环境设置了 <code>http_proxy</code> / <code>https_proxy</code> 且在 <code>git clone</code> 或拉取镜像时出现 <code>gnutls_handshake() failed</code> / TLS <code>EOF</code> 断流，可改用 <code>env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY</code> 直连重试。</p>
+<p><strong>网络与环境提示</strong>：
+- 若终端环境设置了 <code>http_proxy</code> / <code>https_proxy</code> 且在 <code>git clone</code> 或拉取镜像时出现 <code>gnutls_handshake() failed</code> / TLS <code>EOF</code> 断流，可改用 <code>env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY</code> 直连重试。
+- <strong>Windows 11 + WSL2 用户必读</strong>：在 WSL2 下全量编译需保持一个常驻终端会话以防 <code>systemctl poweroff</code> 自动关机；此外 WSL2 下 FastRTPS 跨进程同步大 Protobuf 描述存在限制（原生 Ubuntu 无此问题），详见 <a href="../PR3_reproduction_review/">WSL2 复现与评审记录</a> 与 <a href="https://github.com/OpenHUTB/apollo_bridge/issues/5">Issue #5</a>。</p>
 </blockquote>
 <hr/>
 <h2 id="3-部署与编译-apollo-v800">3. 部署与编译 Apollo v8.0.0</h2>
@@ -349,7 +355,7 @@ env<span class="w"> </span>-u<span class="w"> </span>http_proxy<span class="w"> 
 <span class="w">  </span>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--branch<span class="w"> </span>v8.0.0<span class="w"> </span>https://github.com/ApolloAuto/apollo.git<span class="w"> </span>&lt;WORKDIR&gt;/apollo
 </code></pre></div>
 <h3 id="32-拉取开发镜像并启动容器">3.2 拉取开发镜像并启动容器</h3>
-<p>Apollo 官方 <code>bash docker/scripts/dev_start.sh</code> 默认会额外拉取 Sunnyvale 地图与 8 个感知/音频模型大容量数据卷（易触发 Docker Hub TLS EOF 且占用数 GB 磁盘）。在仿真实战中这些地图/模型卷并不需要，推荐直接拉取基础开发镜像并用等效参数创建容器（保留 <code>--net host</code>、<code>--pid=host</code> 与 <code>--shm-size 2G</code>）：</p>
+<p>Apollo 官方 <code>bash docker/scripts/dev_start.sh</code> 默认会额外拉取 Sunnyvale 地图与 8 个感知/音频模型大容量数据卷（易触发 Docker Hub TLS EOF 且占用数 GB 磁盘）。在仿真实战中这些地图/模型卷并不需要，推荐直接拉取基础开发镜像并用等效参数创建容器（保留 <code>--net host</code> 与 <code>--shm-size 2G</code>；默认去掉 <code>--pid=host</code> 以免容器内进程清理命令误伤宿主机）：</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># 1. 拉取 Apollo v8.0.0 开发镜像（压缩约 7.75 GB，解压约 23.17 GB）</span>
 docker<span class="w"> </span>pull<span class="w"> </span>apolloauto/apollo:dev-x86_64-18.04-20221124_1708
 
@@ -384,7 +390,6 @@ docker<span class="w"> </span>run<span class="w"> </span>-itd<span class="w"> </
 <span class="w">  </span>--add-host<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>hostname<span class="k">)</span><span class="s2">:127.0.0.1"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--hostname<span class="w"> </span><span class="s2">"in-dev-docker"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--shm-size<span class="w"> </span><span class="s2">"2G"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--pid<span class="o">=</span>host<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>apolloauto/apollo:dev-x86_64-18.04-20221124_1708<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>/bin/bash
 
@@ -409,7 +414,11 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 2. 安装 Python 依赖（<code>loguru==0.7.0</code>、<code>networkx</code>、<code>transforms3d==0.4.1</code>）到容器普通用户目录 <code>~/.local/lib/python3.6/site-packages</code>；
 3. 向容器内 <code>~/.bashrc</code> 写入 <code>PYTHONPATH</code>（含 <code>/apollo/modules/carla_bridge/carla_api/carla-0.9.14-py3.7-linux-x86_64.egg</code>）。</p>
 <blockquote>
-<p><strong>Python 3.6.9 兼容说明</strong>：Apollo <code>v8.0.0</code> 开发镜像默认使用 Python <code>3.6.9</code>，经实测 <code>carla-0.9.14-py3.7-linux-x86_64.egg</code> 中的 <code>libcarla.cpython-37m-x86_64-linux-gnu.so</code> 在容器内可直接 <code>import carla</code> 并稳定连接 CARLA 0.9.14。后续必须保持以 <strong><code>-u "$USER" -e HOME="/home/${USER}"</code></strong>（而非 <code>root</code>）启动 <code>carla_bridge</code>，否则会找不到 <code>transforms3d</code>。</p>
+<p><strong>Python 3.6.9 兼容与 pip 源回退说明</strong>：
+- Apollo <code>v8.0.0</code> 开发镜像默认使用 Python <code>3.6.9</code>，实测 <code>carla-0.9.14-py3.7-linux-x86_64.egg</code> 中的 <code>.so</code> 可通过 <code>libcarla.py</code> 动态加载机制直接 <code>import carla</code> 并稳定连接 CARLA <code>0.9.14</code>；但这是针对 CARLA <code>0.9.14</code> 的可用边界，<strong>若后续切换为 OpenHUTB 或其他版本仿真器，必须替换为对应版本的 Python 客户端包</strong>。
+- 后续必须保持以 <strong><code>-u "$USER" -e HOME="/home/${USER}"</code></strong>（而非 <code>root</code>）启动 <code>carla_bridge</code>，否则会找不到 <code>transforms3d</code>。
+- 若 <code>./install.sh</code> 中默认清华 PyPI 源在部分网络返回 <code>403</code>，可手动回退至官方源安装依赖：
+  <code>pip3 install -i https://pypi.org/simple loguru==0.7.0 networkx transforms3d==0.4.1</code></p>
 </blockquote>
 <h3 id="34-精简模块化编译-apollo">3.4 精简模块化编译 Apollo</h3>
 <p>全量编译包含 <code>perception</code> 大模型与全部单元测试，极易触发 <strong>OOM / 爆盘</strong>；此外，RTX 40 系列（<code>compute_89</code>）在 Apollo 8.0 默认 CUDA 11.1 环境下会报错。因此推荐采用 <code>--config=cpu</code> 禁用冗余磁盘缓存（<code>--disk_cache=</code>），按需仅编译联合仿真所需核心目标（实测 <code>3492</code> actions，内存与磁盘可控）：</p>
@@ -430,8 +439,6 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 <span class="s1">    //modules/dreamview:dreamview \</span>
 <span class="s1">    //modules/monitor:libmonitor.so \</span>
 <span class="s1">    //modules/routing:librouting_component.so \</span>
-<span class="s1">    //modules/localization/rtk:librtk_localization_component.so \</span>
-<span class="s1">    //modules/localization/msf:libmsf_localization_component.so \</span>
 <span class="s1">    //modules/prediction:libprediction_component.so \</span>
 <span class="s1">    //modules/planning:libplanning_component.so \</span>
 <span class="s1">    //modules/control:libcontrol_component.so \</span>
@@ -595,7 +602,7 @@ cp<span class="w"> </span>&lt;WORKDIR&gt;/apollo_bridge/carla_bridge/refined_con
 <h2 id="5-部署与启动-carla-0914两种方式">5. 部署与启动 CARLA 0.9.14（两种方式）</h2>
 <h3 id="方式-a宿主机原生运行-carla-0914推荐免去镜像拉取限速与容器显卡映射问题">方式 A：宿主机原生运行 CARLA 0.9.14（推荐，免去镜像拉取限速与容器显卡映射问题）</h3>
 <ol>
-<li>下载并解压官方 <a href="https://carla-releases.s3.us-east-2.amazonaws.com/Linux/CARLA_0.9.14.tar.gz">CARLA_0.9.14.tar.gz</a> 到 <code>&lt;WORKDIR&gt;/CARLA_0.9.14</code>：
+<li>下载并解压官方 <a href="https://carla-releases.s3.us-east-005.backblazeb2.com/Linux/CARLA_0.9.14.tar.gz">CARLA_0.9.14.tar.gz（Backblaze B2 镜像）</a>（若早期 AWS S3 地址返回 <code>403</code> 请优先使用该地址，或通过 Docker Hub / 离线包获取）到 <code>&lt;WORKDIR&gt;/CARLA_0.9.14</code>：
    <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>&lt;WORKDIR&gt;/CARLA_0.9.14
 tar<span class="w"> </span>-xzf<span class="w"> </span>CARLA_0.9.14.tar.gz<span class="w"> </span>-C<span class="w"> </span>&lt;WORKDIR&gt;/CARLA_0.9.14
 </code></pre></div></li>
@@ -711,7 +718,10 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 <li>下发路线后，沙漏停止墙会立即消失并出现红色全局路由与蓝绿色规划轨迹，刹车归零、油门抬起，车辆在 CARLA 3D 窗口中沿道路自动行驶。</li>
 <li>如需查看传感器画面：可在左侧 <strong>Tasks → Others</strong> 打开 <strong>Camera Sensor</strong>；或在 <strong>Layer Menu → Perception</strong> 打开 <strong>Point Cloud</strong>。</li>
 </ol>
-<p>Apollo Dreamview 与 CARLA 联合仿真效果示意：</p>
+<p>原生 Ubuntu 22.04 实测 Dreamview <code>Carla Bridge</code> 模式与前视闭环行驶效果（更多截图与压测指标见 <a href="../videos/">实机截图与演示效果</a>）：</p>
+<p><img alt="Dreamview Carla Bridge 模式实机界面" src="../images/ubuntu_dreamview_carla_bridge.png"/></p>
+<p><img alt="原生 Ubuntu 闭环行驶前视演示" src="../images/ubuntu_carla_town01_driving.gif"/></p>
+<p>上游联仿参考图：</p>
 <p><img alt="image" src="../images/Apollo.png"/></p>
 <p><img alt="image" src="../images/CarlaUE4.png"/></p>
 <hr/>
@@ -734,9 +744,9 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 <li><strong>Dreamview WebSocket 13 秒短途闭环</strong>：从 <code>(131.419, -133.428)</code> 行驶至 <code>(162.569, -133.519)</code>（目标 <code>(166.419, -133.444)</code>），刹车由 <code>50.0</code> 平滑释放至 <code>0.00</code>，最高油门 <code>58.61</code>，到达终点附近自动施以 <code>14.5</code> 制动停稳，最高车速 <code>3.01 m/s</code>，累计位移 <code>31.15 m</code>。</li>
 <li><strong>AMD RADV Vulkan 62 秒长途压测</strong>：62.1 秒连续行驶路径 <code>200.53 m</code>（净位移 <code>170.64 m</code>，最高车速 <code>19.61 m/s</code>），<code>/apollo/localization/pose</code> 稳定 <code>10.30 Hz</code>，<code>/clock</code> 稳定 <code>10.31 Hz</code>，全程零 GPU 报错与急停告警。</li>
 </ul>
-<h3 id="73-安全停止全部进程注意---pidhost-保护">7.3 安全停止全部进程（注意 <code>--pid=host</code> 保护）</h3>
+<h3 id="73-安全停止全部进程">7.3 安全停止全部进程</h3>
 <blockquote>
-<p>由于容器使用 <code>--pid=host</code> 共享宿主机进程空间，<strong>切勿</strong>在容器内执行 <code>pkill -f "python3 main.py"</code> 等模糊查杀命令；停桥时请先发送 <code>SIGINT</code> 让其退出同步模式并销毁传感器。</p>
+<p><strong>安全提示</strong>：如果容器使用了 <code>--pid=host</code>（例如通过 Apollo 原生 <code>dev_start.sh</code> 创建），容器与宿主机共用 PID 命名空间，<strong>切勿</strong>在容器内执行 <code>pkill -f "python3 main.py"</code> 等模糊查杀命令；建议统一通过显式 PID 停止，并先发 <code>SIGINT</code> 让仿真桥退出同步模式并销毁传感器。</p>
 </blockquote>
 <div class="highlight"><pre><span></span><code><span class="c1"># 1. 容器内精确停桥、停规控模块并关闭 Dreamview / Monitor</span>
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">HOME</span><span class="o">=</span><span class="s2">"/home/</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">USER</span><span class="o">=</span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span><span class="s2">"apollo_dev_</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'</span>
@@ -757,7 +767,7 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 </div><footer>
 <div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
 <a class="btn btn-neutral float-left" href=".." title="入门"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
-<a class="btn btn-neutral float-right" href="../configuration_apollo12/" title="配置与 Apollo 12 适配记录">后一页 <span class="icon icon-circle-arrow-right"></span></a>
+<a class="btn btn-neutral float-right" href="../Troubleshooting/" title="常见问题排查">后一页 <span class="icon icon-circle-arrow-right"></span></a>
 </div>
 <hr>
 <div role="contentinfo">
@@ -775,7 +785,7 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 <a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
 </span>
 <span><a href=".." style="color: #fcfcfc">« 前一页</a></span>
-<span><a href="../configuration_apollo12/" style="color: #fcfcfc">后一页 »</a></span>
+<span><a href="../Troubleshooting/" style="color: #fcfcfc">后一页 »</a></span>
 </span>
 </div>
 <script src="../js/jquery-3.6.0.min.js"></script>

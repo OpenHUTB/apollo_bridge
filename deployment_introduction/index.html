@@ -45,47 +45,45 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">配置与 Apollo 12 适配记录</a>
-</li>
-</ul>
-<ul>
 <li class="toctree-l1"><a class="reference internal" href="../Troubleshooting/">常见问题排查</a>
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">示例视频与控制器</a>
+<li class="toctree-l1"><a class="reference internal" href="../videos/">演示截图与视频</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">改进控制器</a>
 </li>
 </ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal current" href="#">网络与部署原理</a>
 <ul class="current">
-<li class="toctree-l2"><a class="reference internal" href="#reference">Reference:</a>
+<li class="toctree-l2"><a class="reference internal" href="#1-当前仓库推荐部署架构宿主机--容器直连">1. 当前仓库推荐部署架构（宿主机 / 容器直连）</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-上游历史三容器网络拓扑与通信原理参考">2. 上游历史三容器网络拓扑与通信原理（参考）</a>
 <ul>
-<li class="toctree-l3"><a class="reference internal" href="#cyber-rt-topology-discovery">Cyber RT Topology Discovery</a>
+<li class="toctree-l3"><a class="reference internal" href="#21-apollo-容器">2.1 Apollo 容器</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#cyberrt-basic-framework">CyberRT basic framework</a>
+<li class="toctree-l3"><a class="reference internal" href="#22-carla-容器">2.2 CARLA 容器</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#baidu-self-driving-simulation">Baidu self-driving simulation</a>
+<li class="toctree-l3"><a class="reference internal" href="#23-独立桥容器历史方式当前已合入-apollo-容器内">2.3 独立桥容器（历史方式，当前已合入 Apollo 容器内）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#24-dreamview-节点与-websocket-通信">2.4 Dreamview 节点与 WebSocket 通信</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-延伸参考资料">3. 延伸参考资料</a>
 </li>
 </ul>
 </li>
 </ul>
-</li>
-</ul>
-<ul class="current">
-<li class="toctree-l1 current"><a class="reference internal current" href="#">网络与部署原理</a>
-<ul class="current">
-<li class="toctree-l2"><a class="reference internal" href="#reference">Reference:</a>
 <ul>
-<li class="toctree-l3"><a class="reference internal" href="#cyber-rt-topology-discovery">Cyber RT Topology Discovery</a>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="#cyberrt-basic-framework">CyberRT basic framework</a>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="#baidu-self-driving-simulation">Baidu self-driving simulation</a>
+<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
 </li>
 </ul>
-</li>
-</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>
 </li>
 </ul>
 </div>
@@ -109,52 +107,69 @@
 </div>
 <div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
 <div class="section" itemprop="articleBody">
-<div><h1 id="deployment-introduction">Deployment Introduction</h1>
+<div><h1 id="网络架构与部署原理">网络架构与部署原理</h1>
+<p>本文说明 <code>apollo_bridge</code>（<code>carla_bridge</code>）与 <strong>CARLA / OpenHUTB 仿真器</strong>、<strong>百度 Apollo</strong> 容器之间的网络拓扑与 CyberRT 通信原理。如需按当前仓库目录结构直接上手部署，请参阅 <a href="../GettingStarted/">入门与完整部署指南</a> 与 <a href="../Troubleshooting/">常见问题与排障手册</a>。</p>
+<hr/>
+<h2 id="1-当前仓库推荐部署架构宿主机--容器直连">1. 当前仓库推荐部署架构（宿主机 / 容器直连）</h2>
+<p>当前推荐将 <code>carla_bridge</code> 直接放入 Apollo 开发容器内部的 CyberRT 环境中运行（容器采用 <code>--net host</code> 模式），与宿主机上原生运行（或由 <code>carla_scripts/carla-compose.yml</code> 同网络启动）的 CARLA/OpenHUTB 通过本地 RPC 端口 <code>:2000</code> 通信：</p>
+<p><img alt="仿真桥整体通信架构" src="../images/bridge_architecture.svg"/></p>
+<p>其关键优势在于：</p>
+<ul>
+<li><strong>Apollo 模块与 <code>carla_bridge</code> 同容器、同共享内存（SHM）与进程环境</strong>：无需跨越多个 Docker 网桥做 CyberRT 跨容器节点发现，定位、感知真值、底盘反馈（<code>172.17.0.1</code> / <code>127.0.0.1</code>）与控制指令零额外网桥开销。</li>
+<li><strong>CARLA 脚本已统一整理至 <code>carla_scripts/</code></strong>：Docker 版 CARLA 可通过 <code>carla_scripts/carla-compose.yml</code>（或 <code>carla_scripts/docker_run_carla.sh</code>）一键启动，原生 Ubuntu 物理机亦可直接运行 <code>./CarlaUE4.sh -carla-rpc-port=2000</code>。</li>
+</ul>
+<hr/>
+<h2 id="2-上游历史三容器网络拓扑与通信原理参考">2. 上游历史三容器网络拓扑与通信原理（参考）</h2>
 <blockquote>
-<p><strong>中文文档导航</strong>：本文保留了早期上游仓库的多容器网络拓扑图作架构参考。如需可复现的完整部署步骤、脚本路径说明（CARLA Compose 文件位于 <code>carla_scripts/</code>，当前仓库已无 <code>docker/</code> 目录）及 Dreamview 交互教程，请直接参阅 <a href="../GettingStarted/">入门与完整部署指南</a> 与 <a href="../Troubleshooting/">常见问题与排障手册</a>。</p>
+<p><strong>目录变更提示</strong>：以下翻译并保留了上游最初使用“三容器分离部署”时的网络原理说明，便于理解 <code>CYBER_IP</code>、Docker <code>host</code> / <code>bridge</code> 网络发现与 Dreamview WebSocket 机制。请注意，早期示例中的 <code>carla_apollo_bridge/scripts</code>、<code>carla_apollo_bridge/docker</code> 目录及 <code>build_docker.sh</code> / <code>run_docker.sh</code> 在当前仓库中<strong>已不存在</strong>（CARLA Compose 与启停脚本已迁移至 <code>carla_scripts/</code>）。</p>
 </blockquote>
-<p>To make the Carla Apollo Bridge work properly, you need to start the following three containers:</p>
-<p><strong>Apollo container</strong></p>
-<div class="highlight"><pre><span></span><code>$<span class="w"> </span>bash<span class="w"> </span>docker/scripts/dev_start.sh
-$<span class="w"> </span>bash<span class="w"> </span>docker/scripts/dev_into.sh
-//in<span class="w"> </span>container
+<p>在早期三容器架构中，需要分别启动 <strong>Apollo 容器</strong>、<strong>CARLA 容器</strong> 与 <strong>Carla Apollo Bridge 容器</strong>：</p>
+<h3 id="21-apollo-容器">2.1 Apollo 容器</h3>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>docker/scripts/dev_start.sh
+bash<span class="w"> </span>docker/scripts/dev_into.sh
+<span class="c1"># 容器内执行：</span>
 ./apollo.sh<span class="w"> </span>build_gpu
 ./scripts/bootstrap.sh
 </code></pre></div>
-<p>The above commands start Apollo/CyberRT environment and Dreamview service, where CyberRT HOST(CYBER_IP) is the external address of the container. Since the container is started with HOST network, in Ubuntu, the CYBER_IP is 172.17.0.1(docker0)</p>
-<p><strong>Carla container</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>carla_apollo_bridge/scripts
+<p>上述命令启动了 Apollo 的 CyberRT 运行环境与 Dreamview 服务。其中 CyberRT 的对外通信地址 <code>CYBER_IP</code> 为容器外部可达地址；由于容器通常使用 Docker <code>host</code> 网络启动，在 Ubuntu 宿主机上默认的 <code>CYBER_IP</code> 对应为 <code>docker0</code> 网桥地址 <strong><code>172.17.0.1</code></strong>。</p>
+<h3 id="22-carla-容器">2.2 CARLA 容器</h3>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>carla_scripts
 ./docker_run_carla.sh
 </code></pre></div>
-<p>The preceding command starts a Carla container with HOST network. You can access the Carla service through docker0(172.17.0.1).</p>
-<p><strong>Carla_Apollo_Bridge Container</strong>
-</p><div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>carla_apollo_bridge/docker
+<p>该命令同样以 <code>host</code> 网络模式启动 CARLA 仿真器容器，因此 <code>carla_bridge</code>（<code>config/settings.yaml</code> 默认 <code>host: '172.17.0.1'</code>）可以直接通过 <code>172.17.0.1:2000</code>（或宿主机 <code>127.0.0.1:2000</code>）访问 CARLA RPC 服务。</p>
+<h3 id="23-独立桥容器历史方式当前已合入-apollo-容器内">2.3 独立桥容器（历史方式，当前已合入 Apollo 容器内）</h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># 历史脚本目录 carla_apollo_bridge/docker 在当前仓库已移除，仅作网桥原理示意：</span>
+<span class="nb">cd</span><span class="w"> </span>carla_apollo_bridge/docker
 ./build_docker.sh
 ./run_docker.sh
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-ti<span class="w"> </span>carla_cyber_0.9.14<span class="w"> </span>bash
 </code></pre></div>
-The preceding command starts Carla Apollo Bridge container. By default, the container uses the Docker Bridge Network and its external address is 172.17.0.X. The container uses the CyberRT environment, which is in the same Cyber Network as the Apollo container. They can discover and communicate with each other.
-<p>To sum up, its network architecture is as follows:</p>
-<p><img alt="image" src="https://alidocs.oss-cn-zhangjiakou.aliyuncs.com/res/XJ9LnWvpz0eZlvDe/img/dbc28719-8e19-4311-a9f4-01ceb490ba4a.png"/></p>
-<p><strong>Other</strong></p>
-<p>Execution in Apollo container <code>./scripts/bootstrap.sh</code> will start the Dreamview service, Dreamview service is provided by CyberRT Node, this can be check with <code>cyber_node list</code> in CyberRT environment (Apollo container or carla apollo bridge container)</p>
-<p><img alt="image" src="https://alidocs.oss-cn-zhangjiakou.aliyuncs.com/res/XJ9LnWvpz0eZlvDe/img/f172e57e-b22a-4a8c-b1f3-39ff0bf12a00.png"/></p>
-<p>Dreamview UI and Dreamview services communicate through Websocket.</p>
-<h3 id="reference">Reference:</h3>
-<h5 id="cyber-rt-topology-discovery"><a href="https://developer.baidu.com/article/detail.html?id=290450"><strong>Cyber RT Topology Discovery</strong></a></h5>
-<h5 id="cyberrt-basic-framework"><a href="https://zhuanlan.zhihu.com/p/479518561"><strong>CyberRT basic framework</strong></a></h5>
-<h4 id="baidu-self-driving-simulation"><a href="https://zhuanlan.zhihu.com/p/398401943"><strong>Baidu self-driving simulation</strong></a></h4></div>
+<p>当桥作为独立容器运行并接入 Docker 默认 <code>bridge</code> 网络时，其地址为 <code>172.17.0.X</code>，与处于 <code>172.17.0.1</code> 的 Apollo 容器同属一个 CyberRT 拓扑子网，双方节点可以通过 CyberRT 自动发现并互相收发 Topic。</p>
+<p>早期三容器网络拓扑示意如下：</p>
+<p><img alt="早期三容器网络拓扑示意" src="https://alidocs.oss-cn-zhangjiakou.aliyuncs.com/res/XJ9LnWvpz0eZlvDe/img/dbc28719-8e19-4311-a9f4-01ceb490ba4a.png"/></p>
+<h3 id="24-dreamview-节点与-websocket-通信">2.4 Dreamview 节点与 WebSocket 通信</h3>
+<p>在 Apollo 容器内执行 <code>./scripts/bootstrap.sh</code>（或按 <a href="../GettingStarted/">入门指南 §6.1</a> 显式拉起 <code>start monitor &amp;&amp; start dreamview</code>）会启动 Dreamview 后台服务。Dreamview 本身也是一个标准 <strong>CyberRT 节点</strong>，在配置好环境变量的 CyberRT 终端中运行 <code>cyber_node list</code> 即可看到该节点与其它已启停的模块节点：</p>
+<p><img alt="CyberRT 节点与 Dreamview 通信示意" src="https://alidocs.oss-cn-zhangjiakou.aliyuncs.com/res/XJ9LnWvpz0eZlvDe/img/f172e57e-b22a-4a8c-b1f3-39ff0bf12a00.png"/></p>
+<p>浏览器中的 <strong>Dreamview Web UI</strong> 与后台 <strong>Dreamview 服务</strong> 之间通过 <strong>WebSocket（<code>ws://127.0.0.1:8888/websocket</code>）</strong> 实时双向通信，完成模块开关控制（<code>HMIAction</code>）、路径合法性检查（<code>CheckRoutingPoint</code>）、路由下发（<code>SendRoutingRequest</code>）及地图/点云/轨迹渲染数据推送。</p>
+<hr/>
+<h2 id="3-延伸参考资料">3. 延伸参考资料</h2>
+<ul>
+<li><a href="https://developer.baidu.com/article/detail.html?id=290450"><strong>Cyber RT 拓扑发现原理（Cyber RT Topology Discovery）</strong></a></li>
+<li><a href="https://zhuanlan.zhihu.com/p/479518561"><strong>CyberRT 基础架构解析</strong></a></li>
+<li><a href="https://zhuanlan.zhihu.com/p/398401943"><strong>百度自动驾驶仿真体系简介</strong></a></li>
+</ul></div>
 </div>
 </div><footer>
 <div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
-<a class="btn btn-neutral float-left" href="./" title="网络与部署原理"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-left" href="../RefinedController/" title="改进控制器"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-right" href="../configuration_apollo12/" title="Apollo 12 与 OpenHUTB 适配">后一页 <span class="icon icon-circle-arrow-right"></span></a>
 </div>
-<hr/>
+<hr>
 <div role="contentinfo">
 <!-- Copyright etc -->
 <p>OpenHUTB 版权所有 © 2026</p>
 </div>
-</footer>
+</hr></footer>
 </div>
 </div>
 </section>
@@ -164,7 +179,8 @@ The preceding command starts Carla Apollo Bridge container. By default, the cont
 <span>
 <a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
 </span>
-<span><a href="./" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../RefinedController/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../configuration_apollo12/" style="color: #fcfcfc">后一页 »</a></span>
 </span>
 </div>
 <script src="../js/jquery-3.6.0.min.js"></script>

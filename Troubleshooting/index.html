@@ -44,16 +44,12 @@
 <li class="toctree-l1"><a class="reference internal" href="../GettingStarted/">快速开始</a>
 </li>
 </ul>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">配置与 Apollo 12 适配记录</a>
-</li>
-</ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal current" href="#">常见问题排查</a>
 <ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="#一网络镜像与环境部署类">一、网络、镜像与环境部署类</a>
 <ul>
-<li class="toctree-l3"><a class="reference internal" href="#1-git-clone-报-gnutls_handshake-failed-或拉取镜像报-eof">1. git clone 报 gnutls_handshake() failed 或拉取镜像报 EOF</a>
+<li class="toctree-l3"><a class="reference internal" href="#1-git-clonepip3-install-报-403--gnutls_handshake-或-carla-下载失败">1. git clone、pip3 install 报 403 / gnutls_handshake() 或 CARLA 下载失败</a>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#2-官方-dev_startsh--f--y-在地图模型数据卷处失败或占满磁盘">2. 官方 dev_start.sh -f -y 在地图/模型数据卷处失败或占满磁盘</a>
 </li>
@@ -103,7 +99,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">示例视频与控制器</a>
+<li class="toctree-l1"><a class="reference internal" href="../videos/">演示截图与视频</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">改进控制器</a>
 </li>
 </ul>
 <ul>
@@ -111,7 +111,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../deployment_introduction/">网络与部署原理</a>
+<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>
 </li>
 </ul>
 </div>
@@ -142,13 +146,15 @@
 </blockquote>
 <hr/>
 <h2 id="一网络镜像与环境部署类">一、网络、镜像与环境部署类</h2>
-<h3 id="1-git-clone-报-gnutls_handshake-failed-或拉取镜像报-eof">1. <code>git clone</code> 报 <code>gnutls_handshake() failed</code> 或拉取镜像报 <code>EOF</code></h3>
+<h3 id="1-git-clonepip3-install-报-403--gnutls_handshake-或-carla-下载失败">1. <code>git clone</code>、<code>pip3 install</code> 报 <code>403</code> / <code>gnutls_handshake()</code> 或 CARLA 下载失败</h3>
 <ul>
-<li><strong>现象 / 日志</strong>：终端配置有代理（<code>http_proxy</code> / <code>https_proxy</code>）时，克隆 Apollo/仓库或 <code>docker pull</code> 出现 <code>gnutls_handshake() failed</code>、<code>auth.docker.io ... EOF</code>。</li>
-<li><strong>根本原因</strong>：部分本地代理对 GitHub 或 Docker Registry 的 HTTPS 长连接分片 TLS 握手不稳定；另外 <code>-g cn</code> 对应的国内部分镜像站也可能触发 SSL EOF。</li>
-<li><strong>解决方案</strong>：命令行临时取消代理环境变量改为直连（并且不要在 <code>dev_start.sh</code> 中盲目加 <code>-g cn</code>）：
-  <div class="highlight"><pre><span></span><code>env<span class="w"> </span>-u<span class="w"> </span>http_proxy<span class="w"> </span>-u<span class="w"> </span>https_proxy<span class="w"> </span>-u<span class="w"> </span>HTTP_PROXY<span class="w"> </span>-u<span class="w"> </span>HTTPS_PROXY<span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--branch<span class="w"> </span>v8.0.0<span class="w"> </span>https://github.com/ApolloAuto/apollo.git
-</code></pre></div></li>
+<li><strong>现象 / 日志</strong>：终端配置有代理时克隆仓库出现 <code>gnutls_handshake() failed</code> / <code>EOF</code>；下载早期 AWS S3 <code>CARLA_0.9.14.tar.gz</code> 返回 <code>403</code>；或在部分网络下 <code>./install.sh</code> 使用清华 PyPI 源返回 <code>403</code>。</li>
+<li><strong>根本原因</strong>：本地代理对 HTTPS 长连接分片握手不稳定；CARLA 0.9.14 官方分发已迁移至 Backblaze B2；部分校园网/云环境对特定 PyPI 镜像限流。</li>
+<li><strong>解决方案</strong>：</li>
+<li>Git/GitHub 直连取消代理变量（且不要在 <code>dev_start.sh</code> 盲目加 <code>-g cn</code>）：
+     <code>env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY git clone --depth 1 --branch v8.0.0 https://github.com/ApolloAuto/apollo.git</code></li>
+<li>CARLA 0.9.14 优先从 Backblaze B2 下载：<code>https://carla-releases.s3.us-east-005.backblazeb2.com/Linux/CARLA_0.9.14.tar.gz</code>；</li>
+<li>清华 PyPI 返回 <code>403</code> 时回退官方源：<code>pip3 install -i https://pypi.org/simple loguru==0.7.0 networkx transforms3d==0.4.1</code>。</li>
 </ul>
 <h3 id="2-官方-dev_startsh--f--y-在地图模型数据卷处失败或占满磁盘">2. 官方 <code>dev_start.sh -f -y</code> 在地图/模型数据卷处失败或占满磁盘</h3>
 <ul>
@@ -247,9 +253,9 @@
 <h2 id="四carla-仿真稳定与运维安全类">四、CARLA 仿真稳定与运维安全类</h2>
 <h3 id="14-容器内执行-pkill--f-误杀宿主机脚本或终端进程">14. 容器内执行 <code>pkill -f</code> 误杀宿主机脚本或终端进程</h3>
 <ul>
-<li><strong>现象 / 日志</strong>：在容器内用 <code>pkill -f "python3 main.py"</code> 等模糊命令清进程时，把宿主机上同关键字的任务/脚本一并杀掉。</li>
-<li><strong>根本原因</strong>：容器以 <code>--pid=host</code> 启动，容器与宿主机共用同一套 PID 命名空间。</li>
-<li><strong>解决方案</strong>：严禁在容器内使用模糊 <code>pkill -f</code>，停进程时先通过 <code>ps -eo pid,args | grep ...</code> 精准查出目标 PID，再执行 <code>kill &lt;PID&gt;</code>。</li>
+<li><strong>现象 / 日志</strong>：若容器通过 Apollo 原生 <code>dev_start.sh</code> 等开启了 <code>--pid=host</code>，在容器内用 <code>pkill -f "python3 main.py"</code> 等模糊命令清进程时，会把宿主机上同关键字的任务/脚本一并杀掉。</li>
+<li><strong>根本原因</strong>：开启 <code>--pid=host</code> 后容器与宿主机共用同一套 PID 命名空间。</li>
+<li><strong>解决方案</strong>：<a href="../GettingStarted/">入门与完整部署指南 §3.2</a> 推荐的 <code>docker run</code> 默认已移除 <code>--pid=host</code>；如在 <code>--pid=host</code> 容器内操作，严禁使用模糊 <code>pkill -f</code>，停进程时先通过 <code>ps -eo pid,args | grep ...</code> 精准查出目标 PID，再执行 <code>kill &lt;PID&gt;</code>。</li>
 </ul>
 <h3 id="15-sigterm-强杀仿真桥后再重连或休眠唤醒后-carla-signal-11-崩溃或-get_actors-为空">15. <code>SIGTERM</code> 强杀仿真桥后再重连或休眠唤醒后 CARLA <code>Signal 11</code> 崩溃，或 <code>get_actors()</code> 为空</h3>
 <ul>
@@ -271,12 +277,16 @@
 <li><strong>解决方案</strong>：</li>
 <li><strong>双显卡推荐（保留 3D 窗口）</strong>：去掉 <code>__NV_PRIME_RENDER_OFFLOAD=1</code> 与 <code>-prefernvidia</code>，设置 <code>VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json</code>，改由 AMD Radeon 核显（RADV Vulkan）跑 CARLA 窗口（实测 62 秒连续行驶 200 米零故障、定位稳定 ~10.3 Hz）；</li>
 <li><strong>无头模式备选</strong>：若机器无核显或不需桌面 3D 窗口，可在 CARLA 启动参数中使用 <code>-RenderOffScreen</code>，通过 Dreamview 观察车辆与相机画面。</li>
-</ul></div>
+</ul>
+<hr/>
+<blockquote>
+<p>如在 <strong>Windows 11 + WSL2</strong> 环境下复现遇到编译掉线或 FastRTPS 跨进程问题，请参阅 <a href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>；更多实机对比效果请参阅 <a href="../videos/">实机截图与演示效果</a>。</p>
+</blockquote></div>
 </div>
 </div><footer>
 <div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
-<a class="btn btn-neutral float-left" href="../configuration_apollo12/" title="配置与 Apollo 12 适配记录"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
-<a class="btn btn-neutral float-right" href="../RefinedController/" title="示例视频与控制器">后一页 <span class="icon icon-circle-arrow-right"></span></a>
+<a class="btn btn-neutral float-left" href="../GettingStarted/" title="快速开始"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-right" href="../videos/" title="演示截图与视频">后一页 <span class="icon icon-circle-arrow-right"></span></a>
 </div>
 <hr>
 <div role="contentinfo">
@@ -293,8 +303,8 @@
 <span>
 <a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
 </span>
-<span><a href="../configuration_apollo12/" style="color: #fcfcfc">« 前一页</a></span>
-<span><a href="../RefinedController/" style="color: #fcfcfc">后一页 »</a></span>
+<span><a href="../GettingStarted/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../videos/" style="color: #fcfcfc">后一页 »</a></span>
 </span>
 </div>
 <script src="../js/jquery-3.6.0.min.js"></script>

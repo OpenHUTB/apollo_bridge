@@ -45,9 +45,15 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#12-常见问题与排障手册">1.2 常见问题与排障手册</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#13-改进控制器与示例视频">1.3 改进控制器与示例视频</a>
+<li class="toctree-l3"><a class="reference internal" href="#13-实机截图与演示效果">1.3 实机截图与演示效果</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#14-网络架构与部署原理">1.4 网络架构与部署原理</a>
+<li class="toctree-l3"><a class="reference internal" href="#14-改进控制器与调参说明">1.4 改进控制器与调参说明</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#15-网络架构与部署原理">1.5 网络架构与部署原理</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#16-apollo-12-与-openhutb-适配指南">1.6 Apollo 12 与 OpenHUTB 适配指南</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#17-wsl2-复现与评审记录">1.7 WSL2 复现与评审记录</a>
 </li>
 </ul>
 </li>
@@ -59,15 +65,15 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="configuration_apollo12/">配置与 Apollo 12 适配记录</a>
-</li>
-</ul>
-<ul>
 <li class="toctree-l1"><a class="reference internal" href="Troubleshooting/">常见问题排查</a>
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="RefinedController/">示例视频与控制器</a>
+<li class="toctree-l1"><a class="reference internal" href="videos/">演示截图与视频</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="RefinedController/">改进控制器</a>
 </li>
 </ul>
 <ul>
@@ -75,7 +81,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="deployment_introduction/">网络与部署原理</a>
+<li class="toctree-l1"><a class="reference internal" href="configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="PR3_reproduction_review/">WSL2 复现与评审记录</a>
 </li>
 </ul>
 </div>
@@ -106,11 +116,17 @@
 <h3 id="11-入门与完整部署指南">1.1 <a href="GettingStarted/"><strong>入门与完整部署指南</strong></a></h3>
 <p>从环境准备、Apollo <code>v8.0.0</code> 编译与补丁配置、CARLA <code>0.9.14</code> 部署，到 Dreamview 交互与闭环验证的完整手把手操作手册。</p>
 <h3 id="12-常见问题与排障手册">1.2 <a href="Troubleshooting/"><strong>常见问题与排障手册</strong></a></h3>
-<p>汇总部署、编译、控制器防蠕动/防急停、Dreamview 安全模式告警与路由选点、以及 CARLA Vulkan <code>Xid 31</code> 闪退等 16 项实战问题与解决方案。</p>
-<h3 id="13-改进控制器与示例视频">1.3 <a href="RefinedController/"><strong>改进控制器与示例视频</strong></a></h3>
-<p>介绍仓库内置的 <code>refined_controller</code> 调优 MPC 控制器及参数调优方法。</p>
-<h3 id="14-网络架构与部署原理">1.4 <a href="deployment_introduction/"><strong>网络架构与部署原理</strong></a></h3>
-<p>说明仿真桥、CARLA 与 Apollo 容器间的网络拓扑与通信原理。</p>
+<p>汇总部署、编译、控制器防蠕动/防急停、Dreamview 安全模式告警与路由选点、以及 CARLA Vulkan <code>Xid 31</code> 闪退等实战问题与解决方案。</p>
+<h3 id="13-实机截图与演示效果">1.3 <a href="videos/"><strong>实机截图与演示效果</strong></a></h3>
+<p>展示原生 Ubuntu 22.04 闭环驾驶前视动画、Dreamview 界面、CARLA/OpenHUTB 场景及实测性能指标。</p>
+<h3 id="14-改进控制器与调参说明">1.4 <a href="RefinedController/"><strong>改进控制器与调参说明</strong></a></h3>
+<p>介绍仓库内置的 <code>refined_controller</code> 调优 MPC 控制器原理、桥侧转向比例参数及调参方法。</p>
+<h3 id="15-网络架构与部署原理">1.5 <a href="deployment_introduction/"><strong>网络架构与部署原理</strong></a></h3>
+<p>说明当前宿主机/容器直连方案及早期三容器网络拓扑、<code>CYBER_IP</code> 与 Dreamview WebSocket 通信原理。</p>
+<h3 id="16-apollo-12-与-openhutb-适配指南">1.6 <a href="configuration_apollo12/"><strong>Apollo 12 与 OpenHUTB 适配指南</strong></a></h3>
+<p>对比 Apollo v8 与 v9–v12 的架构演进差异，整理升级适配核对清单与 OpenHUTB 环境配置参考。</p>
+<h3 id="17-wsl2-复现与评审记录">1.7 <a href="PR3_reproduction_review/"><strong>WSL2 复现与评审记录</strong></a></h3>
+<p>记录 Windows 11 + WSL2 环境下的编译保活机制、OpenHUTB 2.10.1 兼容性验证结论及跨进程通信差异。</p>
 <hr/>
 <p>如果对文档或仿真桥适配存在任何问题，欢迎在 <a href="https://github.com/OpenHUTB/apollo_bridge/issues">Issue 页面</a> 讨论，或参考 <a href="https://github.com/OpenHUTB/.github/blob/master/CONTRIBUTING.md">贡献指南</a> 提交拉取请求（Pull Request）。</p></div>
 </div>
@@ -157,5 +173,5 @@
 </html>
 <!--
 MkDocs version : 1.5.9
-Build Date UTC : 2026-11-30 00:58:22.155540+00:00
+Build Date UTC : 2026-11-30 07:34:32.908765+00:00
 -->

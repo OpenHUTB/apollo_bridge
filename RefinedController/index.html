@@ -6,14 +6,14 @@
 <meta content="IE=edge" http-equiv="X-UA-Compatible"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <link href="../img/favicon.ico" rel="shortcut icon"/>
-<title>示例视频与控制器 - 仿真桥</title>
+<title>改进控制器 - 仿真桥</title>
 <link href="../css/theme.css" rel="stylesheet"/>
 <link href="../css/theme_extra.css" rel="stylesheet"/>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
 <link href="../extra.css" rel="stylesheet"/>
 <script>
         // Current page data
-        var mkdocs_page_name = "\u793a\u4f8b\u89c6\u9891\u4e0e\u63a7\u5236\u5668";
+        var mkdocs_page_name = "\u6539\u8fdb\u63a7\u5236\u5668";
         var mkdocs_page_input_path = "RefinedController.md";
         var mkdocs_page_url = null;
       </script>
@@ -45,16 +45,42 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">配置与 Apollo 12 适配记录</a>
-</li>
-</ul>
-<ul>
 <li class="toctree-l1"><a class="reference internal" href="../Troubleshooting/">常见问题排查</a>
 </li>
 </ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../videos/">演示截图与视频</a>
+</li>
+</ul>
 <ul class="current">
-<li class="toctree-l1 current"><a class="reference internal current" href="#">示例视频与控制器</a>
+<li class="toctree-l1 current"><a class="reference internal current" href="#">改进控制器</a>
 <ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-联合仿真控制效果演示">1. 联合仿真控制效果演示</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#11-原生-ubuntu-2204-闭环实测apollo-v800--carla-0914">1.1 原生 Ubuntu 22.04 闭环实测（Apollo v8.0.0 + CARLA 0.9.14）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#12-上游参考演示视频youtube需外网环境">1.2 上游参考演示视频（YouTube，需外网环境）</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-核心调优参数一览">2. 核心调优参数一览</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-如何使用改进后的-mpc-控制器">3. 如何使用改进后的 MPC 控制器</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-改进内容拆解">4. 改进内容拆解</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#41-控制器配置与标定表优化modulescontrolconfcontrol_confpbtxt">4.1 控制器配置与标定表优化（modules/control/conf/control_conf.pb.txt）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#42-mpc-控制算法修复mpc_controllercc--mpc_controllerh">4.2 MPC 控制算法修复（mpc_controller.cc / mpc_controller.h）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#43-详细机理与缺陷分析参考">4.3 详细机理与缺陷分析参考</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#5-自行调优控制器的建议">5. 自行调优控制器的建议</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#6-后续方向与社区共建">6. 后续方向与社区共建</a>
+</li>
 </ul>
 </li>
 </ul>
@@ -63,7 +89,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../deployment_introduction/">网络与部署原理</a>
+<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>
 </li>
 </ul>
 </div>
@@ -78,7 +108,7 @@
 <div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
 <ul class="wy-breadcrumbs">
 <li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
-<li class="breadcrumb-item active">示例视频与控制器</li>
+<li class="breadcrumb-item active">改进控制器</li>
 <li class="wy-breadcrumbs-aside">
 <a href="https://github.com/OpenHUTB/apollo_bridge/edit/master/docs/RefinedController.md"> 编辑页面</a>
 </li>
@@ -87,83 +117,101 @@
 </div>
 <div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
 <div class="section" itemprop="articleBody">
-<div><h2 id="示例视频">示例视频</h2>
-<p>Followings are the demo videos showing the performance of improved controller.</p>
-<p>Demo: turn left - 90-degree sharp left turn, Town01</p>
-<p><a href="https://www.youtube.com/watch?v=XBq-kF-m2Us"><img alt="Demo: left turn" src="https://img.youtube.com/vi/XBq-kF-m2Us/0.jpg"/></a></p>
-<p>Demo: turn right - 90-degree sharp right turn, Town01</p>
-<p><a href="https://www.youtube.com/watch?v=oOJiw21AAGk"><img alt="Demo: right turn" src="https://img.youtube.com/vi/oOJiw21AAGk/0.jpg"/></a></p>
-<p>The above demo is using the tuned MPC controller with turning ratio (in bridge) tuned. This is the default co-simulation control performance that this project aims to provide.</p>
-<p>To achieve the above performance, <a href="../carla_bridge/actor/ego_vehicle.py#L57">turning ratio</a> is set as the following:</p>
-<div class="highlight"><pre><span></span><code>self.right_turn_ratio<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0</span>.7
-self.left_turn_ratio<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0</span>.85
-</code></pre></div>
-<p>The MPC controller <a href="../carla_bridge/refined_controller/control_conf.pb.txt#L9370">parameters</a>:</p>
-<div class="highlight"><pre><span></span><code><span class="w">  </span>matrix_q:<span class="w"> </span><span class="m">3</span>.0
-<span class="w">  </span>matrix_q:<span class="w"> </span><span class="m">0</span>.0
-<span class="w">  </span>matrix_q:<span class="w"> </span><span class="m">18</span>.45
-<span class="w">  </span>matrix_q:<span class="w"> </span><span class="m">0</span>.0
-<span class="w">  </span>matrix_q:<span class="w"> </span><span class="m">30</span>.0
-<span class="w">  </span>matrix_q:<span class="w"> </span><span class="m">10</span>.0
-<span class="w">  </span>matrix_r:<span class="w"> </span><span class="m">3</span>.25
-<span class="w">  </span>matrix_r:<span class="w"> </span><span class="m">1</span>.75
-</code></pre></div>
-<h2 id="how-to-use-the-improved-mpc-controller">How to use the improved MPC controller?</h2>
-<p>First, you should set up the co-simulation environment according to the setup doc: <a href="../GettingStarted/">Getting Started</a>.</p>
-<p>Then, replace the following files in <a href="https://github.com/ApolloAuto/apollo/tree/v8.0.0">Apollo 8.0</a> with <a href="../carla_bridge/refined_controller/">the modified files</a> provided in this repo:</p>
-<div class="highlight"><pre><span></span><code>modules/control/conf/control_conf.pb.txt
-
-modules/control/controller/mpc_controller.cc
-
-modules/control/controller/mpc_controller.h
-</code></pre></div>
-<h2 id="specific-modifications">Specific Modifications</h2>
-<p>Compared with original Apollo 8.0 code (<a href="https://github.com/ApolloAuto/apollo/tree/v8.0.0">Apollo 8.0</a>), the modified control code made the following improvements:</p>
-<h3 id="optimized-controller-configuration">Optimized controller configuration</h3>
-<div class="highlight"><pre><span></span><code>modules/control/conf/control_conf.pb.txt
-</code></pre></div>
-<p>The above file is the key configuration file for setting up the controller, including the relation of <strong>how the acceleration can be transformed to throttle or brake signal</strong>. However, the <a href="https://github.com/ApolloAuto/apollo/blob/v8.0.0/modules/control/conf/control_conf.pb.txt">original configuration</a> has several bugs including the too low acceleration, incorrect acc-to-throttle mapping, etc.</p>
-<h3 id="optimized-mpc-controller">Optimized MPC controller</h3>
-<div class="highlight"><pre><span></span><code>modules/control/controller/mpc_controller.cc
-
-modules/control/controller/mpc_controller.h
-</code></pre></div>
-<p>The above file is the implementation of the Model Predicted Control (MPC) in Apollo, which is an advanced controller. Several bugs have been discovered in the <a href="https://github.com/ApolloAuto/apollo/blob/v8.0.0/modules/control/controller/mpc_controller.cc">original MPC controller</a>, and they were fixed in this repo. These bugs include the inconsistent choice of planning point, lack of look-ahead time for planning query, redundant feedback on final control signal, etc.</p>
-<h3 id="detailed-bug-description">Detailed bug description</h3>
-<p>If you are interested, the following page can be helpful for understanding the Apollo controller (It is Apollo 9.0, but key ideas are identical to 8.0).</p>
-<p><a href="https://github.com/ApolloAuto/apollo/blob/master/modules/control/control_component/README_cn.md">Apollo Control Module Introduction</a></p>
-<p>Following are the detailed report of discoverd bugs:</p>
-<p><a href="https://github.com/guardstrikelab/carla_apollo_bridge/issues/159">Bugs</a></p>
-<h2 id="how-to-tune-the-controller-by-yourself">How to tune the controller by yourself?</h2>
-<p>Due to the complexity of this co-simulation (e.g, complexity of the Apollo ADS, complex dynamics in Carla), the current controller is still far from being perfect. If you find the controller unsatisfying, you are encouraged to tune the controller as well. Following are some suggestions:</p>
+<div><h1 id="改进-mpc-控制器与调参说明">改进 MPC 控制器与调参说明</h1>
+<p>本文介绍 <code>apollo_bridge</code> 内置的改进模型预测控制器（<a href="https://github.com/OpenHUTB/apollo_bridge/tree/master/carla_bridge/refined_controller"><code>carla_bridge/refined_controller</code></a>）及其参数调优方法，旨在提升 <strong>Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code></strong> 联合仿真中的轨迹跟踪精度与过弯稳定性。</p>
+<blockquote>
+<p>相关文档：完整搭建与补丁步骤请参阅 <a href="../GettingStarted/">入门与完整部署指南</a>，实机运行画面请参阅 <a href="../videos/">实机截图与演示效果</a>。</p>
+</blockquote>
+<hr/>
+<h2 id="1-联合仿真控制效果演示">1. 联合仿真控制效果演示</h2>
+<h3 id="11-原生-ubuntu-2204-闭环实测apollo-v800--carla-0914">1.1 原生 Ubuntu 22.04 闭环实测（Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code>）</h3>
+<p>启用 <code>refined_controller</code> 与 <a href="../GettingStarted/">入门指南 §4.1</a> 防蠕动/防急停补丁后，在 Ubuntu 22.04 物理机上完成的 Town01 闭环自动驾驶前视效果如下：</p>
+<p><img alt="原生 Ubuntu 闭环前视行驶演示" src="../images/ubuntu_carla_town01_driving.gif"/></p>
+<p>更多 Dreamview 界面、OpenHUTB 场景及实测指标可查看 <a href="../videos/">实机截图与演示效果</a>。</p>
+<h3 id="12-上游参考演示视频youtube需外网环境">1.2 上游参考演示视频（YouTube，需外网环境）</h3>
+<p>以下为原作者使用调优后 MPC 控制器搭配仿真桥转向缩放比例在 Town01 完成 90 度急转弯的参考效果，代表本项目期望达到的默认联合仿真控制基准：</p>
+<ul>
+<li><strong>左转演示（Town01 90 度急左转）</strong>：</li>
+</ul>
+<p><a href="https://www.youtube.com/watch?v=XBq-kF-m2Us"><img alt="演示：Town01 急左转" src="https://img.youtube.com/vi/XBq-kF-m2Us/0.jpg"/></a></p>
+<ul>
+<li><strong>右转演示（Town01 90 度急右转）</strong>：</li>
+</ul>
+<p><a href="https://www.youtube.com/watch?v=oOJiw21AAGk"><img alt="演示：Town01 急右转" src="https://img.youtube.com/vi/oOJiw21AAGk/0.jpg"/></a></p>
+<hr/>
+<h2 id="2-核心调优参数一览">2. 核心调优参数一览</h2>
+<p>为达到上述跟踪表现，仿真桥与控制器侧默认采用以下关键参数：</p>
 <ol>
-<li>
-<p>Directly tune the <a href="https://github.com/guardstrikelab/carla_apollo_bridge/blob/a54a4b10f6c0aa0c27b0b39f45a40d039f5fdbd0/carla_bridge/actor/ego_vehicle.py#L57">percentage</a> of the steering signal that is actually applied by Carla. By default, the left turn and right turn signal is tuned with 70% and 85% weight, respectively (the default steer signal tends to overshoot at turns).</p>
-</li>
-<li>
-<p>Modify the configuration file (<a href="https://github.com/ApolloAuto/apollo/blob/v8.0.0/modules/control/conf/control_conf.pb.txt"><em>control_conf.pb.txt</em></a>) based on your experimental results.</p>
-</li>
-<li>
-<p>Try different controllers: change <strong>active_controllers</strong> in <a href="https://github.com/ApolloAuto/apollo/blob/v8.0.0/modules/control/conf/control_conf.pb.txt"><em>control_conf.pb.txt</em></a> from <em>MPC_CONTROLLER</em> to <em>LAT_CONTROLLER</em>, <em>LON_CONTROLLER</em>, then Apollo will apply MPC controller instead.</p>
-</li>
-<li>
-<p>Modify the controller code (e.g., fixing more bugs which you find). These codes include <a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt/blob/main/modules/control/controller/lat_controller.cc">lat_controller.cc</a>, <a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt/blob/main/modules/control/controller/lon_controller.cc">lon_controller.cc</a>, <a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt/blob/main/modules/control/controller/mpc_controller.cc">mpc_controller.cc</a></p>
-</li>
+<li><strong>仿真桥转向缩放系数</strong>（<a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/actor/ego_vehicle.py#L57-L58"><code>carla_bridge/actor/ego_vehicle.py#L57-L58</code></a>）：用于抑制 CARLA 动力学下转向过冲，其中右转缩放为 <code>0.7</code>（70%）、左转缩放为 <code>0.85</code>（85%）：</li>
 </ol>
-<h2 id="challenges-and-future-works">Challenges and future works</h2>
-<p>It is very challenging to get a good controller in co-simulation. The Apollo code can be buggy, not to mention the implementation problems and new challenes brought by Carla. It would be very helpful for the community if you can also contribute to this co-simulation project.</p></div>
+<div class="highlight"><pre><span></span><code><span class="bp">self</span><span class="o">.</span><span class="n">right_turn_ratio</span> <span class="o">=</span> <span class="mf">0.7</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">left_turn_ratio</span> <span class="o">=</span> <span class="mf">0.85</span>
+</code></pre></div>
+<ol>
+<li><strong>MPC 代价矩阵权重</strong>（<a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/refined_controller/control_conf.pb.txt#L9370"><code>carla_bridge/refined_controller/control_conf.pb.txt#L9370</code></a>）：</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="n">matrix_q</span><span class="o">:</span><span class="w"> </span><span class="mf">3.0</span>
+<span class="n">matrix_q</span><span class="o">:</span><span class="w"> </span><span class="mf">0.0</span>
+<span class="n">matrix_q</span><span class="o">:</span><span class="w"> </span><span class="mf">18.45</span>
+<span class="n">matrix_q</span><span class="o">:</span><span class="w"> </span><span class="mf">0.0</span>
+<span class="n">matrix_q</span><span class="o">:</span><span class="w"> </span><span class="mf">30.0</span>
+<span class="n">matrix_q</span><span class="o">:</span><span class="w"> </span><span class="mf">10.0</span>
+<span class="n">matrix_r</span><span class="o">:</span><span class="w"> </span><span class="mf">3.25</span>
+<span class="n">matrix_r</span><span class="o">:</span><span class="w"> </span><span class="mf">1.75</span>
+</code></pre></div>
+<hr/>
+<h2 id="3-如何使用改进后的-mpc-控制器">3. 如何使用改进后的 MPC 控制器</h2>
+<ol>
+<li>先按 <a href="../GettingStarted/">入门与完整部署指南</a> 搭建好 Apollo <code>v8.0.0</code> 与 CARLA <code>0.9.14</code> 联合仿真基础环境。</li>
+<li>将本仓库 <a href="https://github.com/OpenHUTB/apollo_bridge/tree/master/carla_bridge/refined_controller"><code>carla_bridge/refined_controller/</code></a> 中的以下 3 个文件覆盖到 <a href="https://github.com/ApolloAuto/apollo/tree/v8.0.0">Apollo v8.0.0</a> 对应路径并重新编译控制模块：</li>
+</ol>
+<div class="highlight"><pre><span></span><code>modules/control/conf/control_conf.pb.txt
+modules/control/controller/mpc_controller.cc
+modules/control/controller/mpc_controller.h
+</code></pre></div>
+<blockquote>
+<p><strong>Apollo <code>v8.0.0</code> 必做补充修复</strong>：直接覆盖上述 3 个文件后，在 <code>v8.0.0</code> 下还需同步落实以下改动才能正常编译且待命不蠕行（具体代码与行号见 <a href="../GettingStarted/">入门指南 §4.1</a>）：
+- 将 <code>modules/control/controller/mpc_controller.h</code> 第 29 行头文件路径修正为 <code>#include "modules/common_msgs/config_msgs/vehicle_config.pb.h"</code>；
+- 在 <code>modules/control/conf/control_conf.pb.txt</code> 中添加 <code>enable_persistent_estop: false</code> 并将 <code>mpc_controller_conf.standstill_acceleration</code> 由 <code>-0.3</code> 改为 <code>-1.0</code>；
+- 在 <code>modules/control/control_component.cc</code> 中补充 <code>has_not_ready()</code> 制动保持逻辑，随后增量重编 <code>//modules/control:libcontrol_component.so</code>。</p>
+</blockquote>
+<hr/>
+<h2 id="4-改进内容拆解">4. 改进内容拆解</h2>
+<p>相比原始 <a href="https://github.com/ApolloAuto/apollo/tree/v8.0.0">Apollo v8.0.0 控制源码</a>，<code>refined_controller</code> 主要做了以下两方面改进：</p>
+<h3 id="41-控制器配置与标定表优化modulescontrolconfcontrol_confpbtxt">4.1 控制器配置与标定表优化（<code>modules/control/conf/control_conf.pb.txt</code>）</h3>
+<p>该文件是控制模块的核心参数与油门/刹车标定配置文件，定义了<strong>期望加速度到油门/刹车指令的映射关系</strong>。<a href="https://github.com/ApolloAuto/apollo/blob/v8.0.0/modules/control/conf/control_conf.pb.txt">原版 <code>control_conf.pb.txt</code></a> 在联合仿真中存在起步加速度偏低、加速度-油门映射不匹配等缺陷，<code>refined_controller</code> 对 <code>calibration_table</code> 与 MPC 权重矩阵进行了重新标定。</p>
+<h3 id="42-mpc-控制算法修复mpc_controllercc--mpc_controllerh">4.2 MPC 控制算法修复（<code>mpc_controller.cc</code> / <code>mpc_controller.h</code>）</h3>
+<p>MPC（模型预测控制）作为协同横纵向控制的高级控制器，<a href="https://github.com/ApolloAuto/apollo/blob/v8.0.0/modules/control/controller/mpc_controller.cc">Apollo <code>v8.0.0</code> 原版实现</a> 存在轨迹查询点选择不一致、规划查询缺少前瞻预瞄时间（look-ahead time）、最终控制量存在冗余反馈等问题，本仓库中的改动已针对性修复。</p>
+<h3 id="43-详细机理与缺陷分析参考">4.3 详细机理与缺陷分析参考</h3>
+<p>如需深入了解 Apollo 控制器结构（文档以 Apollo 9.0 为例，核心思想与 8.0 一致）及详细问题定位过程，可参阅：</p>
+<ul>
+<li><a href="https://github.com/ApolloAuto/apollo/blob/master/modules/control/control_component/README_cn.md">Apollo 控制模块官方中文说明</a></li>
+<li><a href="https://github.com/guardstrikelab/carla_apollo_bridge/issues/159">原仓库控制缺陷分析讨论（guardstrikelab/carla_apollo_bridge#159）</a></li>
+</ul>
+<hr/>
+<h2 id="5-自行调优控制器的建议">5. 自行调优控制器的建议</h2>
+<p>由于自动驾驶系统与仿真车辆动力学均较为复杂，如在特定地图或车型下认为默认参数仍有改进空间，可按以下方向自行微调：</p>
+<ol>
+<li><strong>调整仿真桥转向输出权重</strong>：直接修改 <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/actor/ego_vehicle.py#L57-L58"><code>carla_bridge/actor/ego_vehicle.py#L57-L58</code></a> 中的 <code>right_turn_ratio</code>（默认 <code>0.7</code>，即右转 70%）与 <code>left_turn_ratio</code>（默认 <code>0.85</code>，即左转 85%），抑制急弯过冲。</li>
+<li><strong>微调控制参数配置</strong>：结合实测日志修改 <code>control_conf.pb.txt</code> 中的 <code>matrix_q</code>、<code>matrix_r</code> 及油门/刹车标定表（注意 Dreamview 顶部车型应选择 <code>Mkz Example</code>，避免选 <code>Lincoln2017MKZ LGSVL</code> 导致默认配置被覆盖）。</li>
+<li><strong>切换横纵向解耦控制器</strong>：在 <code>control_conf.pb.txt</code> 中将 <code>active_controllers</code> 从 <code>MPC_CONTROLLER</code> 改为 <code>LAT_CONTROLLER</code> 与 <code>LON_CONTROLLER</code>（横向 LQR + 纵向双环 PID），以对比测试不同控制器的表现。</li>
+<li><strong>参考或二次修改控制器源码</strong>：可进一步对照 <a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt">apollo-8.0.0_control_opt</a> 中的 <a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt/blob/main/modules/control/controller/lat_controller.cc"><code>lat_controller.cc</code></a>、<a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt/blob/main/modules/control/controller/lon_controller.cc"><code>lon_controller.cc</code></a> 与 <a href="https://github.com/PhilWallace/apollo-8.0.0_control_opt/blob/main/modules/control/controller/mpc_controller.cc"><code>mpc_controller.cc</code></a> 进行代码级优化。</li>
+</ol>
+<hr/>
+<h2 id="6-后续方向与社区共建">6. 后续方向与社区共建</h2>
+<p>在联合仿真环境下调出兼具舒适性与强跟踪鲁棒性的控制器具有一定挑战性，既受 Apollo 原生控制实现影响，也与 CARLA/OpenHUTB 车辆动力学模型特征密切相关。欢迎在实际测试后通过 Issue 或 Pull Request 分享你的调参结果与代码改进。</p></div>
 </div>
 </div><footer>
 <div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
-<a class="btn btn-neutral float-left" href="../Troubleshooting/" title="常见问题排查"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-left" href="../videos/" title="演示截图与视频"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
 <a class="btn btn-neutral float-right" href="../deployment_introduction/" title="网络与部署原理">后一页 <span class="icon icon-circle-arrow-right"></span></a>
 </div>
-<hr/>
+<hr>
 <div role="contentinfo">
 <!-- Copyright etc -->
 <p>OpenHUTB 版权所有 © 2026</p>
 </div>
-</footer>
+</hr></footer>
 </div>
 </div>
 </section>
@@ -173,7 +221,7 @@ modules/control/controller/mpc_controller.h
 <span>
 <a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
 </span>
-<span><a href="../Troubleshooting/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../videos/" style="color: #fcfcfc">« 前一页</a></span>
 <span><a href="../deployment_introduction/" style="color: #fcfcfc">后一页 »</a></span>
 </span>
 </div>

@@ -6,14 +6,14 @@
 <meta content="IE=edge" http-equiv="X-UA-Compatible"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <link href="../img/favicon.ico" rel="shortcut icon"/>
-<title>Videos - 仿真桥</title>
+<title>演示截图与视频 - 仿真桥</title>
 <link href="../css/theme.css" rel="stylesheet"/>
 <link href="../css/theme_extra.css" rel="stylesheet"/>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
 <link href="../extra.css" rel="stylesheet"/>
 <script>
         // Current page data
-        var mkdocs_page_name = "Videos";
+        var mkdocs_page_name = "\u6f14\u793a\u622a\u56fe\u4e0e\u89c6\u9891";
         var mkdocs_page_input_path = "videos.md";
         var mkdocs_page_url = null;
       </script>
@@ -45,15 +45,37 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">配置与 Apollo 12 适配记录</a>
-</li>
-</ul>
-<ul>
 <li class="toctree-l1"><a class="reference internal" href="../Troubleshooting/">常见问题排查</a>
 </li>
 </ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal current" href="#">演示截图与视频</a>
+<ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-原生-ubuntu-2204-闭环自动驾驶实测apollo-v800--carla-0914">1. 原生 Ubuntu 22.04 闭环自动驾驶实测（Apollo v8.0.0 + CARLA 0.9.14）</a>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">示例视频与控制器</a>
+<li class="toctree-l3"><a class="reference internal" href="#11-dreamview-实机联调画面carla-bridge-模式--路由成功">1.1 Dreamview 实机联调画面（Carla Bridge 模式 + 路由成功）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#12-town01-前视相机闭环自动驾驶动画与关键帧">1.2 Town01 前视相机闭环自动驾驶动画与关键帧</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#13-原生-ubuntu-闭环实测核心指标">1.3 原生 Ubuntu 闭环实测核心指标</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-carla--openhutb-3d-场景与系统架构">2. CARLA / OpenHUTB 3D 场景与系统架构</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#21-系统双向通信架构">2.1 系统双向通信架构</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#22-carla-0914-town01-与-openhutb-2101-town10hd-仿真场景">2.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-上游参考联仿动图与控制器演示">3. 上游参考联仿动图与控制器演示</a>
+</li>
+</ul>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">改进控制器</a>
 </li>
 </ul>
 <ul>
@@ -61,7 +83,11 @@
 </li>
 </ul>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../deployment_introduction/">网络与部署原理</a>
+<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>
 </li>
 </ul>
 </div>
@@ -76,7 +102,7 @@
 <div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
 <ul class="wy-breadcrumbs">
 <li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
-<li class="breadcrumb-item active">Videos</li>
+<li class="breadcrumb-item active">演示截图与视频</li>
 <li class="wy-breadcrumbs-aside">
 <a href="https://github.com/OpenHUTB/apollo_bridge/edit/master/docs/videos.md"> 编辑页面</a>
 </li>
@@ -85,23 +111,89 @@
 </div>
 <div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
 <div class="section" itemprop="articleBody">
-<div><h2 id="涉水效果">涉水效果</h2>
-<h2 id="流固耦合">流固耦合</h2>
-<p><div class="video-container"><video alt="type:video" autoplay="" controls="" loop="" style="position:relative;width:100%;height:22.172vw"><source src="./img/117%20Fording%20Simulation%20Constraint%20Fluids.mp4" type="video/mp4"/></video></div></p>
-<div class="div" style="text-align: center">
-<i>
-图或视频的注释，图或视频的注释，图或视频的注释，图或视频的注释，图或视频的注释
-</i>
-</div>
-<h2 id="参考">参考</h2></div>
+<div><h1 id="实机截图与演示效果">实机截图与演示效果</h1>
+<p>本页汇总 <code>apollo_bridge</code> 在 <strong>原生 Ubuntu 22.04（Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code>）</strong>、<strong>Windows/WSL2（CARLA <code>0.9.14</code> / OpenHUTB <code>2.10.1</code>）</strong> 以及上游调优控制器下的实测画面与闭环数据，对应操作流程请参阅 <a href="../GettingStarted/">入门与完整部署指南</a> 与 <a href="../RefinedController/">改进 MPC 控制器说明</a>。</p>
+<hr/>
+<h2 id="1-原生-ubuntu-2204-闭环自动驾驶实测apollo-v800--carla-0914">1. 原生 Ubuntu 22.04 闭环自动驾驶实测（Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code>）</h2>
+<h3 id="11-dreamview-实机联调画面carla-bridge-模式--路由成功">1.1 Dreamview 实机联调画面（<code>Carla Bridge</code> 模式 + 路由成功）</h3>
+<p>以下为原生 Ubuntu 22.04 物理机启动 5 模块精简模式 <code>Carla Bridge</code>（<code>Routing</code>、<code>Prediction</code>、<code>Planning</code>、<code>Control</code>、<code>Storytelling</code>）、选定车型 <code>Mkz Example</code> 与地图 <code>Carla Town01</code> 并下发导航终点后的真实控制台界面（无任何 <code>Storytelling triggers safe mode</code> 红框告警）：</p>
+<p><img alt="Dreamview Carla Bridge 模式路由成功界面" src="../images/ubuntu_dreamview_carla_bridge.png"/></p>
+<h3 id="12-town01-前视相机闭环自动驾驶动画与关键帧">1.2 Town01 前视相机闭环自动驾驶动画与关键帧</h3>
+<p>从仿真桥 <code>/apollo/sensor/camera/front_6mm/image/compressed</code>、<code>/apollo/canbus/chassis</code>、<code>/apollo/control</code> 与 <code>/apollo/localization/pose</code> 实时采集的闭环行驶过程（自动起步、加速巡航并随规划轨迹沿道路转向）：</p>
+<p><img alt="Apollo v8.0.0 + CARLA 0.9.14 原生 Ubuntu 前视相机闭环行驶演示" src="../images/ubuntu_carla_town01_driving.gif"/></p>
+<p>前视关键帧清晰画面（实测速度约 <code>18.3 km/h</code>）：</p>
+<p><img alt="原生 Ubuntu 闭环行驶前视关键帧" src="../images/ubuntu_carla_town01_front_cam.png"/></p>
+<h3 id="13-原生-ubuntu-闭环实测核心指标">1.3 原生 Ubuntu 闭环实测核心指标</h3>
+<p>在 <code>Carla Bridge | Mkz Example | Carla Town01</code> 配置下，实测通过以下 4 项验证：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">验证项目</th>
+<th style="text-align: left;">实测关键指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>无路由待命零蠕动验证（3.5 秒）</strong></td>
+<td style="text-align: left;">自车位移 <code>0.0000 m</code>，车速 <code>0.0000 m/s</code>，<code>Control</code> 稳定输出 <code>throttle = 0.00</code>、<code>brake = 50.00</code>，<code>require_emergency_stop = False</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>WebSocket 短途闭环（13 秒）</strong></td>
+<td style="text-align: left;">由 <code>(131.419, -133.428)</code> 平滑行驶至 <code>(162.569, -133.519)</code>，累计位移 <code>31.15 m</code>，最高油门 <code>58.61</code>，到站前施以 <code>14.5</code> 制动稳停</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>前视实时采集闭环（25 秒，主干道巡航）</strong></td>
+<td style="text-align: left;">由 <code>(299.400, -129.750)</code> 平滑直行至 <code>(219.818, -129.524)</code>，累计位移 <code>79.58 m</code>，最高车速 <code>7.74 m/s</code>，同步采集 <code>79</code> 帧高清前视图</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>AMD RADV Vulkan 长时压测（62.1 秒）</strong></td>
+<td style="text-align: left;">连续行驶路径 <code>200.53 m</code>（净位移 <code>170.64 m</code>，最高车速 <code>19.61 m/s</code>），<code>/apollo/localization/pose</code> 稳定 <code>10.30 Hz</code>，零 GPU 报错与急停告警</td>
+</tr>
+</tbody>
+</table>
+<hr/>
+<h2 id="2-carla--openhutb-3d-场景与系统架构">2. CARLA / OpenHUTB 3D 场景与系统架构</h2>
+<h3 id="21-系统双向通信架构">2.1 系统双向通信架构</h3>
+<p><img alt="仿真桥系统架构图" src="../images/bridge_architecture.svg"/></p>
+<h3 id="22-carla-0914-town01-与-openhutb-2101-town10hd-仿真场景">2.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景</h3>
+<p>CARLA 0.9.14 原生 Town01 中 Lincoln MKZ 自车运行画面：</p>
+<p><img alt="CARLA 0.9.14 Town01 自车画面" src="../images/carla_town01_ego_driving.png"/></p>
+<p>OpenHUTB 2.10.1 Town10HD 仿真世界加载实测（RPC <code>:2000</code>、24 个场景 Actor；协议适配说明请参阅 <a href="../configuration_apollo12/">Apollo 12 适配指南</a>）：</p>
+<p><img alt="OpenHUTB 2.10.1 Town10HD 仿真场景" src="../images/openhutb_town10hd.png"/></p>
+<hr/>
+<h2 id="3-上游参考联仿动图与控制器演示">3. 上游参考联仿动图与控制器演示</h2>
+<p>上游仓库联合仿真综合视角动图（Dreamview + CARLA 协同视角）：</p>
+<p><img alt="上游联仿综合演示动图" src="../images/demo.gif"/></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">Dreamview 控制台参考视角</th>
+<th style="text-align: center;">CARLA 仿真端参考视角</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><img alt="Dreamview 界面参考" src="../images/Apollo.png"/></td>
+<td style="text-align: center;"><img alt="CARLA 视角参考" src="../images/CarlaUE4.png"/></td>
+</tr>
+</tbody>
+</table>
+<p>上游 90 度急弯对比视频（YouTube，需外网访问）：
+- <a href="https://www.youtube.com/watch?v=XBq-kF-m2Us">Town01 90 度急左转演示</a>
+- <a href="https://www.youtube.com/watch?v=oOJiw21AAGk">Town01 90 度急右转演示</a>
+- 控制器参数详情请参阅：<a href="../RefinedController/">改进 MPC 控制器与调参说明</a></p></div>
 </div>
 </div><footer>
-<hr/>
+<div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
+<a class="btn btn-neutral float-left" href="../Troubleshooting/" title="常见问题排查"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-right" href="../RefinedController/" title="改进控制器">后一页 <span class="icon icon-circle-arrow-right"></span></a>
+</div>
+<hr>
 <div role="contentinfo">
 <!-- Copyright etc -->
 <p>OpenHUTB 版权所有 © 2026</p>
 </div>
-</footer>
+</hr></footer>
 </div>
 </div>
 </section>
@@ -111,6 +203,8 @@
 <span>
 <a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
 </span>
+<span><a href="../Troubleshooting/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../RefinedController/" style="color: #fcfcfc">后一页 »</a></span>
 </span>
 </div>
 <script src="../js/jquery-3.6.0.min.js"></script>
