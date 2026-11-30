@@ -90,7 +90,9 @@ sudo nvidia-ctk runtime configure --runtime=docker
 sudo systemctl restart docker
 ```
 
-> **网络提示**：若终端环境设置了 `http_proxy` / `https_proxy` 且在 `git clone` 或拉取镜像时出现 `gnutls_handshake() failed` / TLS `EOF` 断流，可改用 `env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY` 直连重试。
+> **网络与环境提示**：
+> - 若终端环境设置了 `http_proxy` / `https_proxy` 且在 `git clone` 或拉取镜像时出现 `gnutls_handshake() failed` / TLS `EOF` 断流，可改用 `env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY` 直连重试。
+> - **Windows 11 + WSL2 用户必读**：在 WSL2 下全量编译需保持一个常驻终端会话以防 `systemctl poweroff` 自动关机；此外 WSL2 下 FastRTPS 跨进程同步大 Protobuf 描述存在限制（原生 Ubuntu 无此问题），详见 [WSL2 复现与评审记录](PR3_reproduction_review.md) 与 [Issue #5](https://github.com/OpenHUTB/apollo_bridge/issues/5)。
 
 ---
 
@@ -113,7 +115,7 @@ env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
 
 ### 3.2 拉取开发镜像并启动容器
 
-Apollo 官方 `bash docker/scripts/dev_start.sh` 默认会额外拉取 Sunnyvale 地图与 8 个感知/音频模型大容量数据卷（易触发 Docker Hub TLS EOF 且占用数 GB 磁盘）。在仿真实战中这些地图/模型卷并不需要，推荐直接拉取基础开发镜像并用等效参数创建容器（保留 `--net host`、`--pid=host` 与 `--shm-size 2G`）：
+Apollo 官方 `bash docker/scripts/dev_start.sh` 默认会额外拉取 Sunnyvale 地图与 8 个感知/音频模型大容量数据卷（易触发 Docker Hub TLS EOF 且占用数 GB 磁盘）。在仿真实战中这些地图/模型卷并不需要，推荐直接拉取基础开发镜像并用等效参数创建容器（保留 `--net host` 与 `--shm-size 2G`；默认去掉 `--pid=host` 以免容器内进程清理命令误伤宿主机）：
 
 ```bash
 # 1. 拉取 Apollo v8.0.0 开发镜像（压缩约 7.75 GB，解压约 23.17 GB）
@@ -150,7 +152,6 @@ docker run -itd \
   --add-host "$(hostname):127.0.0.1" \
   --hostname "in-dev-docker" \
   --shm-size "2G" \
-  --pid=host \
   apolloauto/apollo:dev-x86_64-18.04-20221124_1708 \
   /bin/bash
 
@@ -178,7 +179,11 @@ docker exec -u "$USER" -e HOME="/home/${USER}" -e USER="$USER" "apollo_dev_${USE
 2. 安装 Python 依赖（`loguru==0.7.0`、`networkx`、`transforms3d==0.4.1`）到容器普通用户目录 `~/.local/lib/python3.6/site-packages`；
 3. 向容器内 `~/.bashrc` 写入 `PYTHONPATH`（含 `/apollo/modules/carla_bridge/carla_api/carla-0.9.14-py3.7-linux-x86_64.egg`）。
 
-> **Python 3.6.9 兼容说明**：Apollo `v8.0.0` 开发镜像默认使用 Python `3.6.9`，经实测 `carla-0.9.14-py3.7-linux-x86_64.egg` 中的 `libcarla.cpython-37m-x86_64-linux-gnu.so` 在容器内可直接 `import carla` 并稳定连接 CARLA 0.9.14。后续必须保持以 **`-u "$USER" -e HOME="/home/${USER}"`**（而非 `root`）启动 `carla_bridge`，否则会找不到 `transforms3d`。
+> **Python 3.6.9 兼容与 pip 源回退说明**：
+> - Apollo `v8.0.0` 开发镜像默认使用 Python `3.6.9`，实测 `carla-0.9.14-py3.7-linux-x86_64.egg` 中的 `.so` 可通过 `libcarla.py` 动态加载机制直接 `import carla` 并稳定连接 CARLA `0.9.14`；但这是针对 CARLA `0.9.14` 的可用边界，**若后续切换为 OpenHUTB 或其他版本仿真器，必须替换为对应版本的 Python 客户端包**。
+> - 后续必须保持以 **`-u "$USER" -e HOME="/home/${USER}"`**（而非 `root`）启动 `carla_bridge`，否则会找不到 `transforms3d`。
+> - 若 `./install.sh` 中默认清华 PyPI 源在部分网络返回 `403`，可手动回退至官方源安装依赖：
+>   `pip3 install -i https://pypi.org/simple loguru==0.7.0 networkx transforms3d==0.4.1`
 
 ### 3.4 精简模块化编译 Apollo
 
@@ -202,8 +207,6 @@ docker exec -u "$USER" -e HOME="/home/${USER}" -e USER="$USER" "apollo_dev_${USE
     //modules/dreamview:dreamview \
     //modules/monitor:libmonitor.so \
     //modules/routing:librouting_component.so \
-    //modules/localization/rtk:librtk_localization_component.so \
-    //modules/localization/msf:libmsf_localization_component.so \
     //modules/prediction:libprediction_component.so \
     //modules/planning:libplanning_component.so \
     //modules/control:libcontrol_component.so \
@@ -368,7 +371,7 @@ cp <WORKDIR>/apollo_bridge/carla_bridge/refined_controller/mpc_controller.h \
 
 ### 方式 A：宿主机原生运行 CARLA 0.9.14（推荐，免去镜像拉取限速与容器显卡映射问题）
 
-1. 下载并解压官方 [CARLA_0.9.14.tar.gz](https://carla-releases.s3.us-east-2.amazonaws.com/Linux/CARLA_0.9.14.tar.gz) 到 `<WORKDIR>/CARLA_0.9.14`：
+1. 下载并解压官方 [CARLA_0.9.14.tar.gz（Backblaze B2 镜像）](https://carla-releases.s3.us-east-005.backblazeb2.com/Linux/CARLA_0.9.14.tar.gz)（若早期 AWS S3 地址返回 `403` 请优先使用该地址，或通过 Docker Hub / 离线包获取）到 `<WORKDIR>/CARLA_0.9.14`：
    ```bash
    mkdir -p <WORKDIR>/CARLA_0.9.14
    tar -xzf CARLA_0.9.14.tar.gz -C <WORKDIR>/CARLA_0.9.14
@@ -486,7 +489,13 @@ docker exec -d -u "$USER" -e HOME="/home/${USER}" -e USER="$USER" "apollo_dev_${
    - 下发路线后，沙漏停止墙会立即消失并出现红色全局路由与蓝绿色规划轨迹，刹车归零、油门抬起，车辆在 CARLA 3D 窗口中沿道路自动行驶。
    - 如需查看传感器画面：可在左侧 **Tasks → Others** 打开 **Camera Sensor**；或在 **Layer Menu → Perception** 打开 **Point Cloud**。
 
-Apollo Dreamview 与 CARLA 联合仿真效果示意：
+原生 Ubuntu 22.04 实测 Dreamview `Carla Bridge` 模式与前视闭环行驶效果（更多截图与压测指标见 [实机截图与演示效果](videos.md)）：
+
+![Dreamview Carla Bridge 模式实机界面](images/ubuntu_dreamview_carla_bridge.png)
+
+![原生 Ubuntu 闭环行驶前视演示](images/ubuntu_carla_town01_driving.gif)
+
+上游联仿参考图：
 
 ![image](images/Apollo.png)
 
@@ -518,9 +527,9 @@ docker exec -u "$USER" "apollo_dev_${USER}" bash -c '
 - **Dreamview WebSocket 13 秒短途闭环**：从 `(131.419, -133.428)` 行驶至 `(162.569, -133.519)`（目标 `(166.419, -133.444)`），刹车由 `50.0` 平滑释放至 `0.00`，最高油门 `58.61`，到达终点附近自动施以 `14.5` 制动停稳，最高车速 `3.01 m/s`，累计位移 `31.15 m`。
 - **AMD RADV Vulkan 62 秒长途压测**：62.1 秒连续行驶路径 `200.53 m`（净位移 `170.64 m`，最高车速 `19.61 m/s`），`/apollo/localization/pose` 稳定 `10.30 Hz`，`/clock` 稳定 `10.31 Hz`，全程零 GPU 报错与急停告警。
 
-### 7.3 安全停止全部进程（注意 `--pid=host` 保护）
+### 7.3 安全停止全部进程
 
-> 由于容器使用 `--pid=host` 共享宿主机进程空间，**切勿**在容器内执行 `pkill -f "python3 main.py"` 等模糊查杀命令；停桥时请先发送 `SIGINT` 让其退出同步模式并销毁传感器。
+> **安全提示**：如果容器使用了 `--pid=host`（例如通过 Apollo 原生 `dev_start.sh` 创建），容器与宿主机共用 PID 命名空间，**切勿**在容器内执行 `pkill -f "python3 main.py"` 等模糊查杀命令；建议统一通过显式 PID 停止，并先发 `SIGINT` 让仿真桥退出同步模式并销毁传感器。
 
 ```bash
 # 1. 容器内精确停桥、停规控模块并关闭 Dreamview / Monitor

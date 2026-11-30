@@ -8,13 +8,14 @@
 
 ## 一、网络、镜像与环境部署类
 
-### 1. `git clone` 报 `gnutls_handshake() failed` 或拉取镜像报 `EOF`
-- **现象 / 日志**：终端配置有代理（`http_proxy` / `https_proxy`）时，克隆 Apollo/仓库或 `docker pull` 出现 `gnutls_handshake() failed`、`auth.docker.io ... EOF`。
-- **根本原因**：部分本地代理对 GitHub 或 Docker Registry 的 HTTPS 长连接分片 TLS 握手不稳定；另外 `-g cn` 对应的国内部分镜像站也可能触发 SSL EOF。
-- **解决方案**：命令行临时取消代理环境变量改为直连（并且不要在 `dev_start.sh` 中盲目加 `-g cn`）：
-  ```bash
-  env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY git clone --depth 1 --branch v8.0.0 https://github.com/ApolloAuto/apollo.git
-  ```
+### 1. `git clone`、`pip3 install` 报 `403` / `gnutls_handshake()` 或 CARLA 下载失败
+- **现象 / 日志**：终端配置有代理时克隆仓库出现 `gnutls_handshake() failed` / `EOF`；下载早期 AWS S3 `CARLA_0.9.14.tar.gz` 返回 `403`；或在部分网络下 `./install.sh` 使用清华 PyPI 源返回 `403`。
+- **根本原因**：本地代理对 HTTPS 长连接分片握手不稳定；CARLA 0.9.14 官方分发已迁移至 Backblaze B2；部分校园网/云环境对特定 PyPI 镜像限流。
+- **解决方案**：
+  1. Git/GitHub 直连取消代理变量（且不要在 `dev_start.sh` 盲目加 `-g cn`）：
+     `env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY git clone --depth 1 --branch v8.0.0 https://github.com/ApolloAuto/apollo.git`
+  2. CARLA 0.9.14 优先从 Backblaze B2 下载：`https://carla-releases.s3.us-east-005.backblazeb2.com/Linux/CARLA_0.9.14.tar.gz`；
+  3. 清华 PyPI 返回 `403` 时回退官方源：`pip3 install -i https://pypi.org/simple loguru==0.7.0 networkx transforms3d==0.4.1`。
 
 ### 2. 官方 `dev_start.sh -f -y` 在地图/模型数据卷处失败或占满磁盘
 - **现象 / 日志**：运行 `bash docker/scripts/dev_start.sh -f -y` 时在 `map_volume-sunnyvale_big_loop-latest` 等阶段超时或下载失败。
@@ -106,9 +107,9 @@
 ## 四、CARLA 仿真稳定与运维安全类
 
 ### 14. 容器内执行 `pkill -f` 误杀宿主机脚本或终端进程
-- **现象 / 日志**：在容器内用 `pkill -f "python3 main.py"` 等模糊命令清进程时，把宿主机上同关键字的任务/脚本一并杀掉。
-- **根本原因**：容器以 `--pid=host` 启动，容器与宿主机共用同一套 PID 命名空间。
-- **解决方案**：严禁在容器内使用模糊 `pkill -f`，停进程时先通过 `ps -eo pid,args | grep ...` 精准查出目标 PID，再执行 `kill <PID>`。
+- **现象 / 日志**：若容器通过 Apollo 原生 `dev_start.sh` 等开启了 `--pid=host`，在容器内用 `pkill -f "python3 main.py"` 等模糊命令清进程时，会把宿主机上同关键字的任务/脚本一并杀掉。
+- **根本原因**：开启 `--pid=host` 后容器与宿主机共用同一套 PID 命名空间。
+- **解决方案**：[入门与完整部署指南 §3.2](GettingStarted.md) 推荐的 `docker run` 默认已移除 `--pid=host`；如在 `--pid=host` 容器内操作，严禁使用模糊 `pkill -f`，停进程时先通过 `ps -eo pid,args | grep ...` 精准查出目标 PID，再执行 `kill <PID>`。
 
 ### 15. `SIGTERM` 强杀仿真桥后再重连或休眠唤醒后 CARLA `Signal 11` 崩溃，或 `get_actors()` 为空
 - **现象 / 日志**：
@@ -128,3 +129,7 @@
 - **解决方案**：
   1. **双显卡推荐（保留 3D 窗口）**：去掉 `__NV_PRIME_RENDER_OFFLOAD=1` 与 `-prefernvidia`，设置 `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json`，改由 AMD Radeon 核显（RADV Vulkan）跑 CARLA 窗口（实测 62 秒连续行驶 200 米零故障、定位稳定 ~10.3 Hz）；
   2. **无头模式备选**：若机器无核显或不需桌面 3D 窗口，可在 CARLA 启动参数中使用 `-RenderOffScreen`，通过 Dreamview 观察车辆与相机画面。
+
+---
+
+> 如在 **Windows 11 + WSL2** 环境下复现遇到编译掉线或 FastRTPS 跨进程问题，请参阅 [WSL2 复现与评审记录](PR3_reproduction_review.md)；更多实机对比效果请参阅 [实机截图与演示效果](videos.md)。

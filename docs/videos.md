@@ -1,13 +1,69 @@
-## 涉水效果
+# 实机截图与演示效果
 
-## 流固耦合
+本页汇总 `apollo_bridge` 在 **原生 Ubuntu 22.04（Apollo `v8.0.0` + CARLA `0.9.14`）**、**Windows/WSL2（CARLA `0.9.14` / OpenHUTB `2.10.1`）** 以及上游调优控制器下的实测画面与闭环数据，对应操作流程请参阅 [入门与完整部署指南](GettingStarted.md) 与 [改进 MPC 控制器说明](RefinedController.md)。
 
-![type:video](./img/117%20Fording%20Simulation%20Constraint%20Fluids.mp4)
-<div class="div" style="text-align: center">
-<i>
-图或视频的注释，图或视频的注释，图或视频的注释，图或视频的注释，图或视频的注释
-</i>
-</div>
+---
 
+## 1. 原生 Ubuntu 22.04 闭环自动驾驶实测（Apollo `v8.0.0` + CARLA `0.9.14`）
 
-## 参考
+### 1.1 Dreamview 实机联调画面（`Carla Bridge` 模式 + 路由成功）
+
+以下为原生 Ubuntu 22.04 物理机启动 5 模块精简模式 `Carla Bridge`（`Routing`、`Prediction`、`Planning`、`Control`、`Storytelling`）、选定车型 `Mkz Example` 与地图 `Carla Town01` 并下发导航终点后的真实控制台界面（无任何 `Storytelling triggers safe mode` 红框告警）：
+
+![Dreamview Carla Bridge 模式路由成功界面](images/ubuntu_dreamview_carla_bridge.png)
+
+### 1.2 Town01 前视相机闭环自动驾驶动画与关键帧
+
+从仿真桥 `/apollo/sensor/camera/front_6mm/image/compressed`、`/apollo/canbus/chassis`、`/apollo/control` 与 `/apollo/localization/pose` 实时采集的闭环行驶过程（自动起步、加速巡航并随规划轨迹沿道路转向）：
+
+![Apollo v8.0.0 + CARLA 0.9.14 原生 Ubuntu 前视相机闭环行驶演示](images/ubuntu_carla_town01_driving.gif)
+
+前视关键帧清晰画面（实测速度约 `18.3 km/h`）：
+
+![原生 Ubuntu 闭环行驶前视关键帧](images/ubuntu_carla_town01_front_cam.png)
+
+### 1.3 原生 Ubuntu 闭环实测核心指标
+
+在 `Carla Bridge | Mkz Example | Carla Town01` 配置下，实测通过以下 4 项验证：
+
+| 验证项目 | 实测关键指标 |
+| :--- | :--- |
+| **无路由待命零蠕动验证（3.5 秒）** | 自车位移 `0.0000 m`，车速 `0.0000 m/s`，`Control` 稳定输出 `throttle = 0.00`、`brake = 50.00`，`require_emergency_stop = False` |
+| **WebSocket 短途闭环（13 秒）** | 由 `(131.419, -133.428)` 平滑行驶至 `(162.569, -133.519)`，累计位移 `31.15 m`，最高油门 `58.61`，到站前施以 `14.5` 制动稳停 |
+| **前视实时采集闭环（25 秒，主干道巡航）** | 由 `(299.400, -129.750)` 平滑直行至 `(219.818, -129.524)`，累计位移 `79.58 m`，最高车速 `7.74 m/s`，同步采集 `79` 帧高清前视图 |
+| **AMD RADV Vulkan 长时压测（62.1 秒）** | 连续行驶路径 `200.53 m`（净位移 `170.64 m`，最高车速 `19.61 m/s`），`/apollo/localization/pose` 稳定 `10.30 Hz`，零 GPU 报错与急停告警 |
+
+---
+
+## 2. CARLA / OpenHUTB 3D 场景与系统架构
+
+### 2.1 系统双向通信架构
+
+![仿真桥系统架构图](images/bridge_architecture.svg)
+
+### 2.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景
+
+CARLA 0.9.14 原生 Town01 中 Lincoln MKZ 自车运行画面：
+
+![CARLA 0.9.14 Town01 自车画面](images/carla_town01_ego_driving.png)
+
+OpenHUTB 2.10.1 Town10HD 仿真世界加载实测（RPC `:2000`、24 个场景 Actor；协议适配说明请参阅 [Apollo 12 适配指南](configuration_apollo12.md)）：
+
+![OpenHUTB 2.10.1 Town10HD 仿真场景](images/openhutb_town10hd.png)
+
+---
+
+## 3. 上游参考联仿动图与控制器演示
+
+上游仓库联合仿真综合视角动图（Dreamview + CARLA 协同视角）：
+
+![上游联仿综合演示动图](images/demo.gif)
+
+| Dreamview 控制台参考视角 | CARLA 仿真端参考视角 |
+| :---: | :---: |
+| ![Dreamview 界面参考](images/Apollo.png) | ![CARLA 视角参考](images/CarlaUE4.png) |
+
+上游 90 度急弯对比视频（YouTube，需外网访问）：
+- [Town01 90 度急左转演示](https://www.youtube.com/watch?v=XBq-kF-m2Us)
+- [Town01 90 度急右转演示](https://www.youtube.com/watch?v=oOJiw21AAGk)
+- 控制器参数详情请参阅：[改进 MPC 控制器与调参说明](RefinedController.md)
