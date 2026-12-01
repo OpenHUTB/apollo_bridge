@@ -44,6 +44,10 @@
 <li class="toctree-l1"><a class="reference internal" href="../GettingStarted/">快速开始</a>
 </li>
 </ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../OpenHUTB_Apollo8/">Apollo v8 与 OpenHUTB 适配</a>
+</li>
+</ul>
 <ul class="current">
 <li class="toctree-l1 current"><a class="reference internal current" href="#">常见问题排查</a>
 <ul class="current">
@@ -95,6 +99,20 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#五openhutb-v210x-适配专属问题">五、OpenHUTB v2.10.x 适配专属问题</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#17-连接-openhutb-v210x-报-version-mismatch--stdbad_alloc或-hutb-whl-无法在容器内安装">17. 连接 OpenHUTB v2.10.x 报 Version mismatch / std::bad_alloc，或 hutb-*.whl 无法在容器内安装</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#18-启动-openhutb-carlaue4sh-缺少-libcso1--libcabiso1或卡在-choose-vehicle-弹窗无-rpc-响应">18. 启动 OpenHUTB CarlaUE4.sh 缺少 libc++.so.1 / libc++abi.so.1，或卡在 "Choose Vehicle" 弹窗无 RPC 响应</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#19-openhutb-3d-窗口画面始终卡在半空中的静止黑色-suv不随-apollo-自车移动">19. OpenHUTB 3D 窗口画面始终卡在半空中的静止黑色 SUV，不随 Apollo 自车移动</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#20-dreamview-长期停留在-please-send-car-initial-position-and-map-data左侧菜单置灰">20. Dreamview 长期停留在 Please send car initial position and map data.，左侧菜单置灰</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#21-高负载下-gpu-相机话题断流或重连同名-gamecarla-地图时模拟器段错误崩溃">21. 高负载下 GPU 相机话题断流，或重连同名 ?GAME=CARLA 地图时模拟器段错误崩溃</a>
+</li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -139,10 +157,10 @@
 </div>
 <div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
 <div class="section" itemprop="articleBody">
-<div><h1 id="常见问题与实战排障手册apollo-v800--carla-0914">常见问题与实战排障手册（Apollo v8.0.0 + CARLA 0.9.14）</h1>
-<p>本文档汇总了在 <strong>Ubuntu 22.04（x86_64）</strong> 物理机上部署、编译并长时运行 <strong>Apollo v8.0.0 + CARLA 0.9.14 + <code>apollo_bridge</code></strong> 过程中实测定位的 <strong>16 个典型故障</strong>，按阶段分类列出完整现象、根本原因与可直接执行的解决方法。</p>
+<div><h1 id="常见问题与实战排障手册apollo-v800--carla-0914--openhutb-v210x">常见问题与实战排障手册（Apollo v8.0.0 + CARLA 0.9.14 / OpenHUTB v2.10.x）</h1>
+<p>本文档汇总了在 <strong>Ubuntu 22.04（x86_64）</strong> 物理机上部署、编译并长时运行 <strong>Apollo v8.0.0 + CARLA 0.9.14 / OpenHUTB v2.10.x + <code>apollo_bridge</code></strong> 过程中实测定位的 <strong>21 个典型故障</strong>，按阶段分类列出完整现象、根本原因与可直接执行的解决方法。</p>
 <blockquote>
-<p>完整搭建流程请参阅 <a href="../GettingStarted/">入门与完整部署指南</a>。</p>
+<p>基础搭建请参阅 <a href="../GettingStarted/">入门与完整部署指南</a>，OpenHUTB <code>v2.10.x</code> 专项适配与中继启动流程请参阅 <a href="../OpenHUTB_Apollo8/">Apollo v8.0.0 与 OpenHUTB 适配指南</a>。</p>
 </blockquote>
 <hr/>
 <h2 id="一网络镜像与环境部署类">一、网络、镜像与环境部署类</h2>
@@ -279,13 +297,45 @@
 <li><strong>无头模式备选</strong>：若机器无核显或不需桌面 3D 窗口，可在 CARLA 启动参数中使用 <code>-RenderOffScreen</code>，通过 Dreamview 观察车辆与相机画面。</li>
 </ul>
 <hr/>
+<h2 id="五openhutb-v210x-适配专属问题">五、OpenHUTB v2.10.x 适配专属问题</h2>
+<h3 id="17-连接-openhutb-v210x-报-version-mismatch--stdbad_alloc或-hutb-whl-无法在容器内安装">17. 连接 OpenHUTB <code>v2.10.x</code> 报 <code>Version mismatch</code> / <code>std::bad_alloc</code>，或 <code>hutb-*.whl</code> 无法在容器内安装</h3>
+<ul>
+<li><strong>现象 / 日志</strong>：容器内 Python <code>3.6.9</code> 使用旧版 <code>carla-0.9.14-py3.7-linux-x86_64.egg</code> 连接 OpenHUTB <code>v2.10.1</code> 立即报 <code>Client API version = 0.9.14</code> / <code>Simulator API version = 3826207bc-dirty</code> 并触发 <code>terminate called after throwing an instance of 'std::bad_alloc'</code>；同时官方提供的 <code>hutb-2.10.1-cp310-cp310-linux_x86_64.whl</code> 仅支持 Python <code>3.10</code>。</li>
+<li><strong>根本原因</strong>：OpenHUTB <code>v2.10.x</code> 已升级至 CARLA <code>0.9.16</code> 协议及扩展 API，必须与匹配的 <code>hutb</code> 客户端配对，且其 <code>cp310</code> wheel 与 Apollo <code>v8.0.0</code> 容器的 <code>cyber_py3</code>（Python <code>3.6.9</code>）ABI 不同。</li>
+<li><strong>解决方案</strong>：采用宿主机 Python <code>3.10</code> 虚拟环境 + 容器内 TCP Relay 模式：容器内运行 <code>cyber_relay.py</code>，宿主机虚拟环境安装 <code>carla_bridge/requirements_openhutb.txt</code> 与 <code>--no-deps</code> 安装 <code>hutb-*.whl</code> 后使用 <code>--relay</code> 参数启动 <code>carla_bridge/main.py</code>（详见 <a href="../OpenHUTB_Apollo8/">Apollo v8.0.0 与 OpenHUTB 适配指南</a>）。</li>
+</ul>
+<h3 id="18-启动-openhutb-carlaue4sh-缺少-libcso1--libcabiso1或卡在-choose-vehicle-弹窗无-rpc-响应">18. 启动 OpenHUTB <code>CarlaUE4.sh</code> 缺少 <code>libc++.so.1</code> / <code>libc++abi.so.1</code>，或卡在 <code>"Choose Vehicle"</code> 弹窗无 RPC 响应</h3>
+<ul>
+<li><strong>现象 / 日志</strong>：Ubuntu 22.04 直接启动 <code>CarlaUE4.sh</code> 报找不到 <code>libomp.so.5</code>、<code>libc++.so.1</code>、<code>libc++abi.so.1</code> 或 <code>libunwind.so.1</code>；启动后端口 <code>2000</code> 虽处于监听状态，但桌面弹出 <code>"Choose Vehicle"</code> 对话框并导致 <code>carla.Client</code> 连接超时（部分系统若默认 <code>$HOME/Documents</code> 权限受限也会导致设置无法读取）。</li>
+<li><strong>根本原因</strong>：OpenHUTB 二进制依赖 LLVM-14 C++ 运行库；此外 OpenHUTB 默认未指定 AirSim <code>SimMode</code> 时会在主线程阻塞等待用户弹窗选择载体类型。</li>
+<li><strong>解决方案</strong>：安装或无 <code>sudo</code> 解包 <code>libomp5-14</code>、<code>libc++1-14</code>、<code>libc++abi1-14</code>、<code>libunwind-14</code> 并加入 <code>LD_LIBRARY_PATH</code>；在 <code>$HOME/Documents/AirSim/settings.json</code>（或通过独立 <code>HOME=&lt;WORKDIR&gt;/airsim_home</code>）写入 <code>"SettingsVersion": 1.2</code> 与 <code>"SimMode": "Car"</code> 自动跳过弹窗。</li>
+</ul>
+<h3 id="19-openhutb-3d-窗口画面始终卡在半空中的静止黑色-suv不随-apollo-自车移动">19. OpenHUTB 3D 窗口画面始终卡在半空中的静止黑色 SUV，不随 Apollo 自车移动</h3>
+<ul>
+<li><strong>现象 / 日志</strong>：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆黑色静止 <code>PhysXCar</code> 的视角。</li>
+<li><strong>根本原因</strong>：OpenHUTB 默认 <code>GameMode</code> 为 <code>/Script/AirSim.SimWorldGameMode</code>，其为兼容 AirSim 输入刻意不接管 CARLA <code>SpectatorPawn</code>，导致 <code>ego_vehicle.py</code> 更新观察者位姿不会反映到主视口。</li>
+<li><strong>解决方案</strong>：启动 <code>carla_bridge/main.py</code> 时附带 <code>--game-mode CARLA</code>（或在 <code>town</code> 后传 <code>Town01?GAME=CARLA</code>），通过 <code>load_world("Town01?GAME=CARLA")</code> 切换至纯 <code>CarlaGameMode</code> 即可恢复第三人称追尾视角。</li>
+</ul>
+<h3 id="20-dreamview-长期停留在-please-send-car-initial-position-and-map-data左侧菜单置灰">20. Dreamview 长期停留在 <code>Please send car initial position and map data.</code>，左侧菜单置灰</h3>
+<ul>
+<li><strong>现象 / 日志</strong>：即使 <code>cyber_channel</code> 已确认持续输出 <code>/apollo/localization/pose</code> 与 <code>/apollo/canbus/chassis</code>，新打开或强制刷新 Dreamview 后仍只显示大 Logo 与 <code>Please send car initial position and map data.</code>，<code>Layer Menu</code> 与 <code>Route Editing</code> 不可点。</li>
+<li><strong>根本原因</strong>：仓库 <code>carla_town*</code> 地图的 <code>signal</code> 元素缺少 <code>subsignal</code> 字段，而 Apollo <code>v8.0.0</code> Dreamview 默认 <code>showMapSignal: true</code>，渲染红绿灯时在 <code>traffic_signals.js</code> 抛出空值异常，阻断了 <code>STORE.setInitializationStatus(true)</code> 执行。</li>
+<li><strong>解决方案</strong>：将 <code>&lt;WORKDIR&gt;/apollo/modules/dreamview/frontend/dist/parameters.json</code> 中的 <code>"showMapSignal":{"default":true,"menuId":"mapSignal"}</code> 改为 <code>false</code>，然后在浏览器按 <code>Ctrl + Shift + R</code> 强制刷新。</li>
+</ul>
+<h3 id="21-高负载下-gpu-相机话题断流或重连同名-gamecarla-地图时模拟器段错误崩溃">21. 高负载下 GPU 相机话题断流，或重连同名 <code>?GAME=CARLA</code> 地图时模拟器段错误崩溃</h3>
+<ul>
+<li><strong>现象 / 日志</strong>：开启 AMD 核显 RADV 或低配渲染跑双路相机时，<code>sensor.py</code> 偶发因 GPU 图像晚到几个毫秒被旧版严格帧号比对丢弃导致相机帧率跌零；或已加载 <code>Town01?GAME=CARLA</code> 后重启 <code>carla_bridge</code> 若再次触发 <code>load_world</code>，OpenHUTB 抛出 <code>Signal 11</code> 闪退。</li>
+<li><strong>根本原因</strong>：旧版 <code>_update_synchronous_sensor</code> 仅接受完全等于当前步 <code>frame</code> 的图像；而 OpenHUTB 对已经处于 <code>Town01</code> 的实例再次 <code>load_world("Town01?GAME=CARLA")</code> 容易在场景重建阶段段错误。</li>
+<li><strong>解决方案</strong>：当前 <code>sensor/sensor.py</code> 已改为保留并发布最新 <code>&lt;= frame</code> 帧以消除低频相机断流，<code>main.py</code> 已在地图匹配前自动剥离 <code>?GAME=</code> 查询串（同名地图安全跳过重复 <code>load_world</code>，仅在确需重置时加 <code>--reload-world</code>）。</li>
+</ul>
+<hr/>
 <blockquote>
 <p>如在 <strong>Windows 11 + WSL2</strong> 环境下复现遇到编译掉线或 FastRTPS 跨进程问题，请参阅 <a href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>；更多实机对比效果请参阅 <a href="../videos/">实机截图与演示效果</a>。</p>
 </blockquote></div>
 </div>
 </div><footer>
 <div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
-<a class="btn btn-neutral float-left" href="../GettingStarted/" title="快速开始"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-left" href="../OpenHUTB_Apollo8/" title="Apollo v8 与 OpenHUTB 适配"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
 <a class="btn btn-neutral float-right" href="../videos/" title="演示截图与视频">后一页 <span class="icon icon-circle-arrow-right"></span></a>
 </div>
 <hr>
@@ -303,7 +353,7 @@
 <span>
 <a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
 </span>
-<span><a href="../GettingStarted/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../OpenHUTB_Apollo8/" style="color: #fcfcfc">« 前一页</a></span>
 <span><a href="../videos/" style="color: #fcfcfc">后一页 »</a></span>
 </span>
 </div>

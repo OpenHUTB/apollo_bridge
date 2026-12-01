@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../img/favicon.ico" rel="shortcut icon"/>
+<title>Apollo v8 与 OpenHUTB 适配 - 仿真桥</title>
+<link href="../css/theme.css" rel="stylesheet"/>
+<link href="../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "Apollo v8 \u4e0e OpenHUTB \u9002\u914d";
+        var mkdocs_page_input_path = "OpenHUTB_Apollo8.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href=".."> 仿真桥
+        </a><div role="search">
+<form action="../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="..">入门</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../GettingStarted/">快速开始</a>
+</li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal current" href="#">Apollo v8 与 OpenHUTB 适配</a>
+<ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-适配背景与核心难点">1. 适配背景与核心难点</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-跨-python-版本-tcp-cyberrt-relay-架构">2. 跨 Python 版本 TCP CyberRT Relay 架构</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-核心代码改动与缺陷修复清单">3. 核心代码改动与缺陷修复清单</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-环境准备与关键配置">4. 环境准备与关键配置</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#41-磁盘空间与-openhutb-获取">4.1 磁盘空间与 OpenHUTB 获取</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#42-安装-ubuntu-2204-缺失共享库">4.2 安装 Ubuntu 22.04 缺失共享库</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#43-配置-airsim-settingsjson-跳过交互弹窗">4.3 配置 AirSim settings.json 跳过交互弹窗</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#44-建立宿主机-python-310-虚拟环境">4.4 建立宿主机 Python 3.10 虚拟环境</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#45-dreamview-地图信号默认显示开关适配">4.5 Dreamview 地图信号默认显示开关适配</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#5-四步标准启动流程sop">5. 四步标准启动流程（SOP）</a>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#6-原生-ubuntu-2204-实机闭环验收数据与截图">6. 原生 Ubuntu 22.04 实机闭环验收数据与截图</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#openhutb-纯-carla-第三人称视角画面--game-mode-carla">OpenHUTB 纯 CARLA 第三人称视角画面（--game-mode CARLA）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#前视相机行驶实时采集画面apollosensorcamerafront_6mmimagecompressed">前视相机行驶实时采集画面（/apollo/sensor/camera/front_6mm/image/compressed）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#dreamview--openhutb-3d--前视相机--遥测四画面闭环关键帧">Dreamview + OpenHUTB 3D + 前视相机 + 遥测四画面闭环关键帧</a>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../Troubleshooting/">常见问题排查</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../videos/">演示截图与视频</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../RefinedController/">改进控制器</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../deployment_introduction/">网络与部署原理</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../configuration_apollo12/">Apollo 12 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../PR3_reproduction_review/">WSL2 复现与评审记录</a>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="..">仿真桥</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
+<li class="breadcrumb-item active">Apollo v8 与 OpenHUTB 适配</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/apollo_bridge/edit/master/docs/OpenHUTB_Apollo8.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="apollo-v800-与-openhutb-v210x-仿真桥适配指南">Apollo v8.0.0 与 OpenHUTB v2.10.x 仿真桥适配指南</h1>
+<p>本文档记录 <code>OpenHUTB/apollo_bridge</code> 在 <strong>原生 Ubuntu 22.04（x86_64）</strong> 物理机上将 <strong>Apollo <code>v8.0.0</code></strong> 接入 <strong>OpenHUTB <code>v2.10.1</code></strong>（内部版本号 <code>3826207bc-dirty</code>）的完整适配方案、核心代码改造、标准启动流程与端到端闭环实测指标。</p>
+<blockquote>
+<p>CARLA <code>0.9.14</code> 与 Apollo <code>v8.0.0</code> 的基础编译和控制器补丁细节请先参阅 <a href="../GettingStarted/">入门与完整部署指南</a>；更多排障条目请参阅 <a href="../Troubleshooting/">常见问题与排障手册 §五</a>。</p>
+</blockquote>
+<hr/>
+<h2 id="1-适配背景与核心难点">1. 适配背景与核心难点</h2>
+<p>相比 CARLA <code>0.9.14</code>，接入 OpenHUTB <code>v2.10.x</code> 存在以下关键兼容差异：</p>
+<ol>
+<li><strong>模拟器通信协议不兼容（<code>std::bad_alloc</code>）</strong>：OpenHUTB 自 <code>v2.2</code> 起已同步至 <strong>CARLA <code>0.9.16</code> 协议</strong>并包含扩展接口。沿用仓库原 <code>carla-0.9.14-py3.7-linux-x86_64.egg</code> 连接 <code>v2.10.1</code> 会在 <code>get_world()</code> 阶段触发 <code>Client API version = 0.9.14</code> / <code>Simulator API version = 3826207bc-dirty</code> 版本不匹配并抛出 C++ <code>std::bad_alloc</code> 崩溃。</li>
+<li><strong>Python 版本跨代（<code>3.10</code> vs <code>3.6.9</code>）</strong>：OpenHUTB <code>v2.10.1</code> 官方 Linux 发行包内置客户端 wheel 为 Python <code>3.10</code>（<code>hutb-2.10.1-cp310-cp310-linux_x86_64.whl</code>），而 Apollo <code>v8.0.0</code> 容器默认 Python 为 <code>3.6.9</code>，且 CyberRT Python 封装（<code>cyber_py3</code> / <code>_cyber_wrapper.so</code>）绑定在 <code>3.6.9</code> ABI 下，无法直接在同一解释器内同时加载两个版本扩展。</li>
+<li><strong>默认 GameMode 与阻塞弹窗差异</strong>：OpenHUTB 默认启用 AirSim 的 <code>/Script/AirSim.SimWorldGameMode</code>，若未配置 <code>SimMode</code> 会弹出阻塞式 <code>"Choose Vehicle"</code> 对话框卡死 <code>:2000</code> RPC；同时该模式下 CARLA <code>SpectatorPawn</code> 不会被接管，导致 3D 窗口画面停留在静态 SUV 上而不随 Apollo 自车移动。</li>
+</ol>
+<hr/>
+<h2 id="2-跨-python-版本-tcp-cyberrt-relay-架构">2. 跨 Python 版本 TCP CyberRT Relay 架构</h2>
+<p>为在不修改或重编 Apollo <code>v8.0.0</code> 容器内置 Python <code>3.6.9</code> 与 <code>cyber_py3</code> 二进制的前提下直接复用 OpenHUTB 官方 Python <code>3.10</code> 客户端，<code>carla_bridge</code> 新增了轻量级 <strong>TCP CyberRT Relay</strong> 模式：</p>
+<div class="mermaid">flowchart LR
+  UE["OpenHUTB v2.10.1 (:2000 Town01?GAME=CARLA)"] &lt;--&gt;|"CARLA 0.9.16 / OpenHUTB API"| Bridge["宿主机 Python 3.10: carla_bridge/main.py --relay (hutb wheel + *_pb2.py)"]
+  Bridge --&gt;|"TCP 127.0.0.1:20005 MSG_WRITE (Protobuf bytes)"| Relay["Apollo 容器 Python 3.6.9: cyber_relay.py (_RawBytesMessage + cyber_py3)"]
+  Relay --&gt;|"TCP MSG_READER_DATA (/apollo/control)"| Bridge
+  Relay &lt;--&gt;|"CyberRT SHM / UDP"| Apollo["Apollo v8.0.0 模块与 Dreamview (:8888)"]
+</div>
+<ul>
+<li><strong>帧协议与低延迟</strong>：<a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/relay_protocol.py">relay_protocol.py</a> 使用 5 字节定长二进制帧头（<code>!BI</code>：1 字节消息类型 + 4 字节负载长度）并开启 <code>TCP_NODELAY</code>，支持 <code>MSG_REGISTER_WRITER</code>、<code>MSG_REGISTER_READER</code>、<code>MSG_WRITE</code>、<code>MSG_READER_DATA</code>、<code>MSG_PING</code> / <code>MSG_PONG</code>。</li>
+<li><strong>零反序列化直写</strong>：Apollo 生成的纯 Python <code>*_pb2.py</code> 可跨 Python <code>3.10</code> 与 <code>3.6.9</code> 通用。宿主机 <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/relay_client.py">relay_client.py</a> 序列化传感器/定位消息直接通过 TCP 发送；容器侧 <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/cyber_relay.py">cyber_relay.py</a> 通过 <code>_RawBytesMessage</code> 直接向 <code>cyber_py3</code> 写入原始字节并自动在断线重连后重绑 <code>/apollo/control</code> Reader。</li>
+<li><strong>完全向后兼容</strong>：当 <code>settings.yaml</code> 保持 <code>cyber_relay.enabled: False</code> 且未传 <code>--relay</code> / <code>CYBER_RELAY_HOST</code> 时，<a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/node.py">node.py</a> 保持原生容器内 <code>cyber_py3</code> 直连行为，不影响既有 CARLA <code>0.9.14</code> 流程。</li>
+</ul>
+<hr/>
+<h2 id="3-核心代码改动与缺陷修复清单">3. 核心代码改动与缺陷修复清单</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">模块 / 文件</th>
+<th style="text-align: left;">改动与修复内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/relay_protocol.py">relay_protocol.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/relay_client.py">relay_client.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/cyber_relay.py">cyber_relay.py</a></td>
+<td style="text-align: left;">新增跨 Python 版本 TCP CyberRT 中继协议、宿主机客户端与容器侧持久化转发服务</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/requirements_openhutb.txt">requirements_openhutb.txt</a></td>
+<td style="text-align: left;">声明宿主机 Python 3.10 虚拟环境所需的 <code>numpy==1.26.4</code>、<code>opencv-python-headless</code>、<code>protobuf==3.20.3</code> 等依赖</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/main.py">main.py</a></td>
+<td style="text-align: left;">修复 <code>.daemo = True</code> 拼写错误为 <code>.daemon = True</code>；修复 <code>finally:</code> 判空、退出顺序（先 <code>carla_bridge.destroy()</code> 再切回异步）与 <code>3.0s</code> 异常断连超时；补充 <code>SIGINT</code>/<code>SIGTERM</code> 处理；新增 <code>--config</code>、<code>--host</code>、<code>--port</code>、<code>--town</code>、<code>--game-mode</code>、<code>--reload-world</code>、<code>--objects-file</code>、<code>--relay</code>、<code>--relay-host</code>、<code>--relay-port</code>；新增 <code>_normalize_town_with_game_mode</code> 自动拼接 <code>?GAME=CARLA</code>，并在比较地图时剥离 <code>?</code> 查询参数以跳过同名地图重复 <code>load_world</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/config/settings.yaml">settings.yaml</a></td>
+<td style="text-align: left;">新增 <code>game_mode: ''</code> 与 <code>cyber_relay</code> 默认配置段</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/node.py">node.py</a></td>
+<td style="text-align: left;">统一封装原生 <code>cyber_py3</code> 与 TCP Relay 双模式，并将 <code>destroy()</code> 内误调的 <code>self.shutdown()</code> 修正为 <code>CyberNode.shutdown(self)</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/sensor.py">sensor.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/gnss.py">gnss.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/imu.py">imu.py</a></td>
+<td style="text-align: left;">改用 <code>self.node.get_time()</code> 解除对 <code>cyber_time</code> 的强耦合；修复 <code>_update_synchronous_sensor</code> 在 GPU 相机渲染慢于仿真步长时丢弃滞后帧导致低频相机断流的问题</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/camera.py">camera.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/lidar.py">lidar.py</a></td>
+<td style="text-align: left;"><code>.tostring()</code> → <code>.tobytes()</code>、<code>numpy.bool</code> → <code>bool</code>、<code>numpy.fromstring(bytes(...))</code> → <code>numpy.frombuffer(...).copy()</code>，兼容 NumPy <code>1.26</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/actor/traffic.py">traffic.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/actor_factory.py">actor_factory.py</a> / <a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/carla_spawn_objects.py">carla_spawn_objects.py</a></td>
+<td style="text-align: left;">修复 <code>traffic.py</code> 导入路径及 <code>light_waypoint is None</code> 判空；为 <code>world.get_actor()</code> 增加空指针保护；支持 <code>--objects-file</code> 传入与退出轮询保护</td>
+</tr>
+</tbody>
+</table>
+<hr/>
+<h2 id="4-环境准备与关键配置">4. 环境准备与关键配置</h2>
+<h3 id="41-磁盘空间与-openhutb-获取">4.1 磁盘空间与 OpenHUTB 获取</h3>
+<p>OpenHUTB <code>v2.10.1</code> Linux 压缩包约 <code>21 GiB</code>，解压后约 <strong><code>44 GiB</code></strong>。下载前请先用 <code>df -h</code> 确认目标分区余量充足（建议放到大容量分区目录 <code>&lt;OPENHUTB_DIR&gt;</code>）：</p>
+<ul>
+<li>发布主页：<code>https://github.com/OpenHUTB/hutb/releases</code></li>
+<li>Linux 官方一键下载脚本：<code>env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY curl -fsSL -o dl.sh https://openhutb.github.io/dl.sh</code></li>
+</ul>
+<h3 id="42-安装-ubuntu-2204-缺失共享库">4.2 安装 Ubuntu 22.04 缺失共享库</h3>
+<p>OpenHUTB <code>v2.10.1</code> 运行依赖 <code>libomp.so.5</code>、<code>libc++.so.1</code>、<code>libc++abi.so.1</code> 与 <code>libunwind.so.1</code>：</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 方式一（有 sudo 权限）</span>
+sudo<span class="w"> </span>apt-get<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libomp5<span class="w"> </span>libc++1<span class="w"> </span>libc++abi1<span class="w"> </span>libunwind-14
+
+<span class="c1"># 方式二（无 sudo 权限本地解包至 &lt;WORKDIR&gt;/extra_libs）</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>&lt;WORKDIR&gt;/extra_libs<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>/tmp
+apt-get<span class="w"> </span>download<span class="w"> </span>libomp5-14<span class="w"> </span>libc++1-14<span class="w"> </span>libc++abi1-14<span class="w"> </span>libunwind-14
+<span class="k">for</span><span class="w"> </span>deb<span class="w"> </span><span class="k">in</span><span class="w"> </span>libomp5-14_*.deb<span class="w"> </span>libc++1-14_*.deb<span class="w"> </span>libc++abi1-14_*.deb<span class="w"> </span>libunwind-14_*.deb<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>dpkg-deb<span class="w"> </span>-x<span class="w"> </span><span class="s2">"</span><span class="nv">$deb</span><span class="s2">"</span><span class="w"> </span>&lt;WORKDIR&gt;/extra_libs
+<span class="k">done</span>
+</code></pre></div>
+<h3 id="43-配置-airsim-settingsjson-跳过交互弹窗">4.3 配置 AirSim <code>settings.json</code> 跳过交互弹窗</h3>
+<p>在启动 OpenHUTB 前配置 <code>Documents/AirSim/settings.json</code>（若当前用户 <code>$HOME/Documents</code> 权限受限，可通过独立环境变量 <code>HOME=&lt;WORKDIR&gt;/airsim_home</code> 隔离）：</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"SeeDocsAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/Microsoft/AirSim/blob/main/docs/settings.md"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"SettingsVersion"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"SimMode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Car"</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="44-建立宿主机-python-310-虚拟环境">4.4 建立宿主机 Python 3.10 虚拟环境</h3>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>&lt;WORKDIR&gt;/openhutb_venv
+<span class="nb">source</span><span class="w"> </span>&lt;WORKDIR&gt;/openhutb_venv/bin/activate
+pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>&lt;WORKDIR&gt;/apollo_bridge/carla_bridge/requirements_openhutb.txt
+pip<span class="w"> </span>install<span class="w"> </span>--no-deps<span class="w"> </span>&lt;OPENHUTB_DIR&gt;/PythonAPI/carla/dist/hutb-2.10.1-cp310-cp310-linux_x86_64.whl
+</code></pre></div>
+<h3 id="45-dreamview-地图信号默认显示开关适配">4.5 Dreamview 地图信号默认显示开关适配</h3>
+<p>仓库内置 <code>carla_town*</code> 地图的 <code>signal</code> 元素不包含 <code>subsignal</code> 字段，Apollo <code>v8.0.0</code> Dreamview 默认 <code>showMapSignal: true</code> 会在 <code>traffic_signals.js</code> 触发异常，使页面持续停留在 <code>"Please send car initial position and map data."</code>。在 <code>&lt;WORKDIR&gt;/apollo/modules/dreamview/frontend/dist/parameters.json</code> 中将 <code>"showMapSignal":{"default":true,"menuId":"mapSignal"}</code> 改为 <code>false</code>，刷新浏览器（<code>Ctrl + Shift + R</code>）即可正常渲染 3D 地图并解锁 <code>Route Editing</code>。</p>
+<hr/>
+<h2 id="5-四步标准启动流程sop">5. 四步标准启动流程（SOP）</h2>
+<p>以下假设容器名为 <code>apollo_dev_&lt;USER&gt;</code>，代码已同步至 <code>&lt;WORKDIR&gt;/apollo/modules/carla_bridge</code>（<code>config/objects.json</code> 可按需调低相机分辨率如 <code>640x480</code>、<code>sensor_tick: 0.2</code>）：</p>
+<ol>
+<li><strong>容器内启动 Monitor 与 Dreamview（强制使用 <code>libtorch_cpu</code>）</strong>：
+   <div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">HOME</span><span class="o">=</span><span class="s2">"/home/</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">USER</span><span class="o">=</span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span><span class="s2">"apollo_dev_</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'</span>
+<span class="s1">  cd /apollo &amp;&amp; source /apollo/scripts/apollo_base.sh</span>
+<span class="s1">  export LD_LIBRARY_PATH="/usr/local/libtorch_cpu/lib:${LD_LIBRARY_PATH}"</span>
+<span class="s1">  start monitor &amp;&amp; start dreamview</span>
+<span class="s1">'</span>
+</code></pre></div></li>
+<li><strong>容器内启动 CyberRT TCP Relay</strong>：
+   <div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-d<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">HOME</span><span class="o">=</span><span class="s2">"/home/</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">USER</span><span class="o">=</span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span><span class="s2">"apollo_dev_</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'</span>
+<span class="s1">  cd /apollo/modules/carla_bridge &amp;&amp; source /apollo/cyber/setup.bash</span>
+<span class="s1">  export LD_LIBRARY_PATH="/usr/local/libtorch_cpu/lib:${LD_LIBRARY_PATH}"</span>
+<span class="s1">  export PYTHONPATH="/apollo/cyber:/apollo/cyber/python:/apollo:/apollo/modules:/apollo/bazel-bin:/apollo/bazel-bin/cyber/python/internal"</span>
+<span class="s1">  exec python3 -u cyber_relay.py --host 127.0.0.1 --port 20005 &gt; /apollo/data/log/cyber_relay.log 2&gt;&amp;1</span>
+<span class="s1">'</span>
+</code></pre></div></li>
+<li><strong>宿主机启动 OpenHUTB（双显卡推荐 AMD RADV Vulkan 规避 NVIDIA <code>Xid 31</code>）</strong>：
+   <div class="highlight"><pre><span></span><code><span class="nv">XAUTH</span><span class="o">=</span><span class="k">$(</span>ls<span class="w"> </span>/run/user/<span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span>/.mutter-Xwaylandauth.*<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span><span class="k">)</span>
+<span class="nv">DISPLAY</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">DISPLAY</span><span class="k">:-</span><span class="p">:</span><span class="nv">0</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="nv">XAUTHORITY</span><span class="o">=</span><span class="s2">"</span><span class="nv">$XAUTH</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="nv">VK_ICD_FILENAMES</span><span class="o">=</span>/usr/share/vulkan/icd.d/radeon_icd.x86_64.json<span class="w"> </span><span class="se">\</span>
+<span class="nv">LD_LIBRARY_PATH</span><span class="o">=</span><span class="s2">"&lt;WORKDIR&gt;/extra_libs/usr/lib/x86_64-linux-gnu:&lt;WORKDIR&gt;/extra_libs/usr/lib/llvm-14/lib:</span><span class="si">${</span><span class="nv">LD_LIBRARY_PATH</span><span class="k">:-</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+&lt;OPENHUTB_DIR&gt;/CarlaUE4.sh<span class="w"> </span>-nosound<span class="w"> </span>-windowed<span class="w"> </span>-ResX<span class="o">=</span><span class="m">960</span><span class="w"> </span>-ResY<span class="o">=</span><span class="m">540</span><span class="w"> </span>-quality-level<span class="o">=</span>Low<span class="w"> </span>-carla-rpc-port<span class="o">=</span><span class="m">2000</span>
+</code></pre></div></li>
+<li><strong>宿主机 Python 3.10 启动 <code>carla_bridge</code>（<code>--game-mode CARLA --relay</code>）</strong>：
+   <div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>&lt;WORKDIR&gt;/apollo_bridge:&lt;WORKDIR&gt;/apollo/modules:&lt;WORKDIR&gt;/apollo:&lt;WORKDIR&gt;/apollo/bazel-bin<span class="w"> </span><span class="se">\</span>
+&lt;WORKDIR&gt;/openhutb_venv/bin/python<span class="w"> </span>-u<span class="w"> </span>&lt;WORKDIR&gt;/apollo_bridge/carla_bridge/main.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">2000</span><span class="w"> </span>--town<span class="w"> </span>Town01<span class="w"> </span>--game-mode<span class="w"> </span>CARLA<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--relay<span class="w"> </span>--relay-host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--relay-port<span class="w"> </span><span class="m">20005</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--objects-file<span class="w"> </span>&lt;WORKDIR&gt;/apollo/modules/carla_bridge/config/objects.json
+</code></pre></div>
+   随后在浏览器访问 <code>http://localhost:8888/</code>，选择 <strong><code>Carla Bridge</code> | <code>Mkz Example</code> | <code>Carla Town01</code></strong>，开启 5 个核心模块（<code>Routing</code>、<code>Prediction</code>、<code>Planning</code>、<code>Control</code>、<code>Storytelling</code>），在 <code>Route Editing</code> 下发终点即可自动行驶。</li>
+</ol>
+<hr/>
+<h2 id="6-原生-ubuntu-2204-实机闭环验收数据与截图">6. 原生 Ubuntu 22.04 实机闭环验收数据与截图</h2>
+<p>在 <code>Town01?GAME=CARLA</code> 与 <code>Carla Bridge | Mkz Example | Carla Town01</code> 配置下，实测完成全套验收：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">验收项目</th>
+<th style="text-align: left;">实测关键指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>无路由待命零蠕动</strong></td>
+<td style="text-align: left;">静止漂移 <code>0.0000 m</code>，车速 <code>0.0000 m/s</code>，<code>Control</code> 稳定保持 <code>brake = 50%</code>，无安全模式告警</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>62.36 秒长时闭环压测</strong></td>
+<td style="text-align: left;">由 <code>(307.398, -199.061)</code> 行驶至 <code>(339.293, -88.185)</code>，累计路径 <code>134.34 m</code>（净位移 <code>115.37 m</code>），最高车速 <code>13.55 m/s</code>，最大油门 <code>78.81%</code>，<code>/apollo/localization/pose</code> <code>13.01 Hz</code>（<code>811</code> 帧），<code>/apollo/sensor/lidar128/compensator/PointCloud2</code> <code>13.01 Hz</code>（<code>811</code> 帧），<code>/apollo/sensor/camera/front_6mm/image/compressed</code> <code>3.24 Hz</code>（<code>202</code> 帧），<code>/apollo/control</code> <code>6263</code> 条，<code>estop_after_route = False</code>，零 <code>Xid 31</code> 崩溃</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>72.0 秒四画面闭环演示</strong></td>
+<td style="text-align: left;">前 5 秒待命漂移 <code>0.0 m</code>，从 <code>(339.296, -183.888)</code> 出发完成 90° 左转驶向 <code>Town01 North Road</code>（停于 <code>(305.774, -54.802)</code>），累计路径 <code>153.75 m</code>（净位移 <code>133.37 m</code>），最高车速 <code>12.21 m/s</code>，最大油门 <code>80.81%</code>，规划轨迹最高 <code>201</code> 点，同步采集 <code>110</code> 帧 Dreamview + <code>396</code> 帧 3D 追尾 + <code>185</code> 帧前视画面</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>退出与重连稳定性</strong></td>
+<td style="text-align: left;"><code>SIGINT</code> 优雅退出约 <code>0.54 s</code> 并自动恢复异步模式；<code>cyber_relay.py</code> 支持客户端重连后自动重绑 <code>/apollo/control</code>；同名地图带 <code>?GAME=CARLA</code> 再次连接安全跳过重复 <code>load_world</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="openhutb-纯-carla-第三人称视角画面--game-mode-carla">OpenHUTB 纯 CARLA 第三人称视角画面（<code>--game-mode CARLA</code>）</h3>
+<p><img alt="OpenHUTB Town01 纯 CARLA 追尾视角" src="../images/ubuntu_openhutb_carla_mode.jpg"/></p>
+<h3 id="前视相机行驶实时采集画面apollosensorcamerafront_6mmimagecompressed">前视相机行驶实时采集画面（<code>/apollo/sensor/camera/front_6mm/image/compressed</code>）</h3>
+<p><img alt="OpenHUTB Town01 前视相机行驶画面" src="../images/ubuntu_openhutb_town01_front_cam.jpg"/></p>
+<h3 id="dreamview--openhutb-3d--前视相机--遥测四画面闭环关键帧">Dreamview + OpenHUTB 3D + 前视相机 + 遥测四画面闭环关键帧</h3>
+<p><img alt="Apollo v8.0.0 与 OpenHUTB 2.10.1 四画面闭环关键帧" src="../images/ubuntu_openhutb_closed_loop_4panel.jpg"/></p></div>
+</div>
+</div><footer>
+<div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
+<a class="btn btn-neutral float-left" href="../GettingStarted/" title="快速开始"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-right" href="../Troubleshooting/" title="常见问题排查">后一页 <span class="icon icon-circle-arrow-right"></span></a>
+</div>
+<hr>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</hr></footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/apollo_bridge" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+<span><a href="../GettingStarted/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../Troubleshooting/" style="color: #fcfcfc">后一页 »</a></span>
+</span>
+</div>
+<script src="../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "..";</script>
+<script src="../js/theme_extra.js"></script>
+<script src="../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../js/umlconvert.js"></script>
+<script src="../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+<script>mermaid.initialize({});</script></body>
+</html>

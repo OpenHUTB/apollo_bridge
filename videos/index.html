@@ -45,6 +45,10 @@
 </li>
 </ul>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../OpenHUTB_Apollo8/">Apollo v8 与 OpenHUTB 适配</a>
+</li>
+</ul>
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="../Troubleshooting/">常见问题排查</a>
 </li>
 </ul>
@@ -61,15 +65,23 @@
 </li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#2-carla--openhutb-3d-场景与系统架构">2. CARLA / OpenHUTB 3D 场景与系统架构</a>
+<li class="toctree-l2"><a class="reference internal" href="#2-原生-ubuntu-2204-闭环实测apollo-v800--openhutb-v2101">2. 原生 Ubuntu 22.04 闭环实测（Apollo v8.0.0 + OpenHUTB v2.10.1）</a>
 <ul>
-<li class="toctree-l3"><a class="reference internal" href="#21-系统双向通信架构">2.1 系统双向通信架构</a>
+<li class="toctree-l3"><a class="reference internal" href="#21-openhutb-纯-carla-第三人称追尾视角town01gamecarla">2.1 OpenHUTB 纯 CARLA 第三人称追尾视角（Town01?GAME=CARLA）</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#22-carla-0914-town01-与-openhutb-2101-town10hd-仿真场景">2.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景</a>
+<li class="toctree-l3"><a class="reference internal" href="#22-openhutb-前视相机与四画面闭环关键帧">2.2 OpenHUTB 前视相机与四画面闭环关键帧</a>
 </li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#3-上游参考联仿动图与控制器演示">3. 上游参考联仿动图与控制器演示</a>
+<li class="toctree-l2"><a class="reference internal" href="#3-carla--openhutb-3d-场景与系统架构">3. CARLA / OpenHUTB 3D 场景与系统架构</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#31-系统双向通信架构">3.1 系统双向通信架构</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#32-carla-0914-town01-与-openhutb-2101-town10hd-仿真场景">3.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-上游参考联仿动图与控制器演示">4. 上游参考联仿动图与控制器演示</a>
 </li>
 </ul>
 </li>
@@ -112,7 +124,7 @@
 <div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
 <div class="section" itemprop="articleBody">
 <div><h1 id="实机截图与演示效果">实机截图与演示效果</h1>
-<p>本页汇总 <code>apollo_bridge</code> 在 <strong>原生 Ubuntu 22.04（Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code>）</strong>、<strong>Windows/WSL2（CARLA <code>0.9.14</code> / OpenHUTB <code>2.10.1</code>）</strong> 以及上游调优控制器下的实测画面与闭环数据，对应操作流程请参阅 <a href="../GettingStarted/">入门与完整部署指南</a> 与 <a href="../RefinedController/">改进 MPC 控制器说明</a>。</p>
+<p>本页汇总 <code>apollo_bridge</code> 在 <strong>原生 Ubuntu 22.04（Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code> / OpenHUTB <code>v2.10.1</code>）</strong>、<strong>Windows/WSL2（CARLA <code>0.9.14</code> / OpenHUTB <code>2.10.1</code>）</strong> 以及上游调优控制器下的实测画面与闭环数据，对应操作流程请参阅 <a href="../GettingStarted/">入门与完整部署指南</a>、<a href="../OpenHUTB_Apollo8/">Apollo v8.0.0 与 OpenHUTB 适配指南</a> 与 <a href="../RefinedController/">改进 MPC 控制器说明</a>。</p>
 <hr/>
 <h2 id="1-原生-ubuntu-2204-闭环自动驾驶实测apollo-v800--carla-0914">1. 原生 Ubuntu 22.04 闭环自动驾驶实测（Apollo <code>v8.0.0</code> + CARLA <code>0.9.14</code>）</h2>
 <h3 id="11-dreamview-实机联调画面carla-bridge-模式--路由成功">1.1 Dreamview 实机联调画面（<code>Carla Bridge</code> 模式 + 路由成功）</h3>
@@ -152,16 +164,48 @@
 </tbody>
 </table>
 <hr/>
-<h2 id="2-carla--openhutb-3d-场景与系统架构">2. CARLA / OpenHUTB 3D 场景与系统架构</h2>
-<h3 id="21-系统双向通信架构">2.1 系统双向通信架构</h3>
+<h2 id="2-原生-ubuntu-2204-闭环实测apollo-v800--openhutb-v2101">2. 原生 Ubuntu 22.04 闭环实测（Apollo <code>v8.0.0</code> + OpenHUTB <code>v2.10.1</code>）</h2>
+<h3 id="21-openhutb-纯-carla-第三人称追尾视角town01gamecarla">2.1 OpenHUTB 纯 CARLA 第三人称追尾视角（<code>Town01?GAME=CARLA</code>）</h3>
+<p>使用 <code>--game-mode CARLA</code> 切换出 OpenHUTB 默认 AirSim <code>SimWorldGameMode</code> 后，模拟器主窗口实时追尾显示 <code>Town01</code> 路段上的 Lincoln MKZ 自车：</p>
+<p><img alt="OpenHUTB Town01 纯 CARLA 追尾视角" src="../images/ubuntu_openhutb_carla_mode.jpg"/></p>
+<h3 id="22-openhutb-前视相机与四画面闭环关键帧">2.2 OpenHUTB 前视相机与四画面闭环关键帧</h3>
+<p>来自 <code>/apollo/sensor/camera/front_6mm/image/compressed</code> 的实时前视相机画面：</p>
+<p><img alt="OpenHUTB Town01 前视相机行驶画面" src="../images/ubuntu_openhutb_town01_front_cam.jpg"/></p>
+<p>同步采集的 Dreamview + OpenHUTB 3D + 前视相机 + CyberRT 遥测四画面闭环过程关键帧（含待命、直线加速、90° 左转与平稳进站，完整流程与启动命令详见 <a href="../OpenHUTB_Apollo8/">Apollo v8.0.0 与 OpenHUTB 适配指南</a>）：</p>
+<p><img alt="Apollo v8.0.0 与 OpenHUTB 2.10.1 四画面闭环关键帧" src="../images/ubuntu_openhutb_closed_loop_4panel.jpg"/></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">验收项目</th>
+<th style="text-align: left;">OpenHUTB <code>v2.10.1</code> 实测关键指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>无路由待命零蠕动</strong></td>
+<td style="text-align: left;">位移 <code>0.0000 m</code>，车速 <code>0.0000 m/s</code>，<code>brake = 50%</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>62.36 秒长时压测</strong></td>
+<td style="text-align: left;">累计行驶 <code>134.34 m</code>（净位移 <code>115.37 m</code>），最高车速 <code>13.55 m/s</code>，定位 &amp; LiDAR <code>13.01 Hz</code>（<code>811</code> 帧），前视相机 <code>3.24 Hz</code>（<code>202</code> 帧），零 <code>Xid 31</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>72.0 秒四画面闭环</strong></td>
+<td style="text-align: left;">由 <code>(339.296, -183.888)</code> 出发经 90° 左转驶向 <code>Town01 North Road</code>，累计路径 <code>153.75 m</code>（净位移 <code>133.37 m</code>），最高车速 <code>12.21 m/s</code>，规划最高 <code>201</code> 点</td>
+</tr>
+</tbody>
+</table>
+<hr/>
+<h2 id="3-carla--openhutb-3d-场景与系统架构">3. CARLA / OpenHUTB 3D 场景与系统架构</h2>
+<h3 id="31-系统双向通信架构">3.1 系统双向通信架构</h3>
 <p><img alt="仿真桥系统架构图" src="../images/bridge_architecture.svg"/></p>
-<h3 id="22-carla-0914-town01-与-openhutb-2101-town10hd-仿真场景">2.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景</h3>
+<h3 id="32-carla-0914-town01-与-openhutb-2101-town10hd-仿真场景">3.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景</h3>
 <p>CARLA 0.9.14 原生 Town01 中 Lincoln MKZ 自车运行画面：</p>
 <p><img alt="CARLA 0.9.14 Town01 自车画面" src="../images/carla_town01_ego_driving.png"/></p>
 <p>OpenHUTB 2.10.1 Town10HD 仿真世界加载实测（RPC <code>:2000</code>、24 个场景 Actor；协议适配说明请参阅 <a href="../configuration_apollo12/">Apollo 12 适配指南</a>）：</p>
 <p><img alt="OpenHUTB 2.10.1 Town10HD 仿真场景" src="../images/openhutb_town10hd.png"/></p>
 <hr/>
-<h2 id="3-上游参考联仿动图与控制器演示">3. 上游参考联仿动图与控制器演示</h2>
+<h2 id="4-上游参考联仿动图与控制器演示">4. 上游参考联仿动图与控制器演示</h2>
 <p>上游仓库联合仿真综合视角动图（Dreamview + CARLA 协同视角）：</p>
 <p><img alt="上游联仿综合演示动图" src="../images/demo.gif"/></p>
 <table>
