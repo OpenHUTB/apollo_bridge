@@ -71,6 +71,7 @@
 本项目已上线完整中文文档站点：**[https://openhutb.github.io/apollo_bridge/](https://openhutb.github.io/apollo_bridge/)**
 
 - [入门与完整部署指南（Apollo v8.0.0 + CARLA 0.9.14）](docs/GettingStarted.md)
+- [Apollo v8.0.0 与 OpenHUTB v2.10 适配指南](docs/OpenHUTB_Apollo8.md)
 - [常见问题与实战排障手册](docs/Troubleshooting.md)
 - [实机截图与闭环演示效果](docs/videos.md)
 - [改进 MPC 控制器与调参说明](docs/RefinedController.md)
@@ -79,7 +80,7 @@
 - [WSL2 复现与评审记录](docs/PR3_reproduction_review.md)
 
 ## About
-This project aims to provide a data and control bridge for the communication between Carla and Apollo. It was tested with [Carla 0.9.14](https://github.com/carla-simulator/carla/tree/0.9.14) and the [Apollo v8.0.0](https://github.com/ApolloAuto/apollo/tree/v8.0.0) (v8.0.0)
+This project aims to provide a data and control bridge for the communication between Carla and Apollo. It was tested with [Carla 0.9.14](https://github.com/carla-simulator/carla/tree/0.9.14), [OpenHUTB v2.10.1](https://github.com/OpenHUTB/hutb) and [Apollo v8.0.0](https://github.com/ApolloAuto/apollo/tree/v8.0.0) (v8.0.0).
 
 ![image](docs/images/demo.gif)
 

@@ -1,0 +1,10 @@
+# Host-side Python 3.10 dependencies for running carla_bridge in --relay mode with OpenHUTB v2.10.x.
+# Install the matching hutb wheel from OpenHUTB PythonAPI/carla/dist/ separately with --no-deps:
+#   pip install --no-deps <OPENHUTB_DIR>/PythonAPI/carla/dist/hutb-*.whl
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+protobuf==3.20.3
+PyYAML==6.0.4
+loguru==0.7.0
+networkx==3.4.2
+transforms3d==0.4.1

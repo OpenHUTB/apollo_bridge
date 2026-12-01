@@ -60,6 +60,7 @@ copyright: OpenHUTB 版权所有 &copy; {year}
 nav:
 - 入门: 'index.md'
 - 快速开始: 'GettingStarted.md'
+- Apollo v8 与 OpenHUTB 适配: 'OpenHUTB_Apollo8.md'
 - 常见问题排查: 'Troubleshooting.md'
 - 演示截图与视频: 'videos.md'
 - 改进控制器: 'RefinedController.md'

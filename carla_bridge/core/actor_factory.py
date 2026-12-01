@@ -104,6 +104,8 @@ class ActorFactory(object):
         self.lock.acquire()
         for actor_id in new_actors:
             carla_actor = self.world.get_actor(actor_id)
+            if carla_actor is None:
+                continue
             if self.node.carla_parameters["register_all_sensors"] or not isinstance(carla_actor, carla.Sensor):
                 self._create_object_from_actor(carla_actor)
 
@@ -116,6 +118,8 @@ class ActorFactory(object):
                 task = self._task_queue.get()
                 if task[0] == ActorFactory.TaskType.SPAWN_ACTOR and not self.node.shutdown.is_set():
                     carla_actor = self.world.get_actor(task[1][0])
+                    if carla_actor is None:
+                        continue
                     self._create_object_from_actor(carla_actor)
                 elif task[0] == ActorFactory.TaskType.SPAWN_PSEUDO_ACTOR and not self.node.shutdown.is_set():
                     pseudo_object = task[1]

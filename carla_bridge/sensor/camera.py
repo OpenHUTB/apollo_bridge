@@ -124,7 +124,7 @@ class Camera(Sensor):
         cam_img.width = image_data_array.shape[1]
         #cam_img.encoding = 'BAYER_RGGB8'
         cam_img.encoding = 'rgb8'
-        cam_img.data = cv2.imencode('.jpg', image_data_array)[1].tostring()
+        cam_img.data = cv2.imencode('.jpg', image_data_array)[1].tobytes()
         # self.camera_image_writer.write(cam_img)
 
         cam_compressed_img = CompressedImage()
@@ -133,7 +133,7 @@ class Camera(Sensor):
         cam_compressed_img.frame_id = cam_img.header.frame_id
         cam_compressed_img.format = 'jpeg'
         cam_compressed_img.measurement_time = cam_img.header.timestamp_sec
-        cam_compressed_img.data = cv2.imencode('.jpg', image_data_array)[1].tostring()
+        cam_compressed_img.data = cv2.imencode('.jpg', image_data_array)[1].tobytes()
         self.camera_compressed_image_writer.write(cam_compressed_img)
 
     def get_cyber_transform(self, pose, timestamp):
@@ -448,7 +448,7 @@ class DVSCamera(Camera):
                                                 ('x', numpy.uint16),
                                                 ('y', numpy.uint16),
                                                 ('t', numpy.int64),
-                                                ('pol', numpy.bool)
+                                                ('pol', bool)
                                             ]))
         carla_image_data_array = numpy.zeros(
             (carla_dvs_event_array.height, carla_dvs_event_array.width, 3),
