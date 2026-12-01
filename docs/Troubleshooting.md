@@ -1,8 +1,8 @@
-# 常见问题与实战排障手册（Apollo v8.0.0 + CARLA 0.9.14）
+# 常见问题与实战排障手册（Apollo v8.0.0 + CARLA 0.9.14 / OpenHUTB v2.10.x）
 
-本文档汇总了在 **Ubuntu 22.04（x86_64）** 物理机上部署、编译并长时运行 **Apollo v8.0.0 + CARLA 0.9.14 + `apollo_bridge`** 过程中实测定位的 **16 个典型故障**，按阶段分类列出完整现象、根本原因与可直接执行的解决方法。
+本文档汇总了在 **Ubuntu 22.04（x86_64）** 物理机上部署、编译并长时运行 **Apollo v8.0.0 + CARLA 0.9.14 / OpenHUTB v2.10.x + `apollo_bridge`** 过程中实测定位的 **21 个典型故障**，按阶段分类列出完整现象、根本原因与可直接执行的解决方法。
 
-> 完整搭建流程请参阅 [入门与完整部署指南](GettingStarted.md)。
+> 基础搭建请参阅 [入门与完整部署指南](GettingStarted.md)，OpenHUTB `v2.10.x` 专项适配与中继启动流程请参阅 [Apollo v8.0.0 与 OpenHUTB 适配指南](OpenHUTB_Apollo8.md)。
 
 ---
 
@@ -129,6 +129,35 @@
 - **解决方案**：
   1. **双显卡推荐（保留 3D 窗口）**：去掉 `__NV_PRIME_RENDER_OFFLOAD=1` 与 `-prefernvidia`，设置 `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json`，改由 AMD Radeon 核显（RADV Vulkan）跑 CARLA 窗口（实测 62 秒连续行驶 200 米零故障、定位稳定 ~10.3 Hz）；
   2. **无头模式备选**：若机器无核显或不需桌面 3D 窗口，可在 CARLA 启动参数中使用 `-RenderOffScreen`，通过 Dreamview 观察车辆与相机画面。
+
+---
+
+## 五、OpenHUTB v2.10.x 适配专属问题
+
+### 17. 连接 OpenHUTB `v2.10.x` 报 `Version mismatch` / `std::bad_alloc`，或 `hutb-*.whl` 无法在容器内安装
+- **现象 / 日志**：容器内 Python `3.6.9` 使用旧版 `carla-0.9.14-py3.7-linux-x86_64.egg` 连接 OpenHUTB `v2.10.1` 立即报 `Client API version = 0.9.14` / `Simulator API version = 3826207bc-dirty` 并触发 `terminate called after throwing an instance of 'std::bad_alloc'`；同时官方提供的 `hutb-2.10.1-cp310-cp310-linux_x86_64.whl` 仅支持 Python `3.10`。
+- **根本原因**：OpenHUTB `v2.10.x` 已升级至 CARLA `0.9.16` 协议及扩展 API，必须与匹配的 `hutb` 客户端配对，且其 `cp310` wheel 与 Apollo `v8.0.0` 容器的 `cyber_py3`（Python `3.6.9`）ABI 不同。
+- **解决方案**：采用宿主机 Python `3.10` 虚拟环境 + 容器内 TCP Relay 模式：容器内运行 `cyber_relay.py`，宿主机虚拟环境安装 `carla_bridge/requirements_openhutb.txt` 与 `--no-deps` 安装 `hutb-*.whl` 后使用 `--relay` 参数启动 `carla_bridge/main.py`（详见 [Apollo v8.0.0 与 OpenHUTB 适配指南](OpenHUTB_Apollo8.md)）。
+
+### 18. 启动 OpenHUTB `CarlaUE4.sh` 缺少 `libc++.so.1` / `libc++abi.so.1`，或卡在 `"Choose Vehicle"` 弹窗无 RPC 响应
+- **现象 / 日志**：Ubuntu 22.04 直接启动 `CarlaUE4.sh` 报找不到 `libomp.so.5`、`libc++.so.1`、`libc++abi.so.1` 或 `libunwind.so.1`；启动后端口 `2000` 虽处于监听状态，但桌面弹出 `"Choose Vehicle"` 对话框并导致 `carla.Client` 连接超时（部分系统若默认 `$HOME/Documents` 权限受限也会导致设置无法读取）。
+- **根本原因**：OpenHUTB 二进制依赖 LLVM-14 C++ 运行库；此外 OpenHUTB 默认未指定 AirSim `SimMode` 时会在主线程阻塞等待用户弹窗选择载体类型。
+- **解决方案**：安装或无 `sudo` 解包 `libomp5-14`、`libc++1-14`、`libc++abi1-14`、`libunwind-14` 并加入 `LD_LIBRARY_PATH`；在 `$HOME/Documents/AirSim/settings.json`（或通过独立 `HOME=<WORKDIR>/airsim_home`）写入 `"SettingsVersion": 1.2` 与 `"SimMode": "Car"` 自动跳过弹窗。
+
+### 19. OpenHUTB 3D 窗口画面始终卡在半空中的静止黑色 SUV，不随 Apollo 自车移动
+- **现象 / 日志**：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆黑色静止 `PhysXCar` 的视角。
+- **根本原因**：OpenHUTB 默认 `GameMode` 为 `/Script/AirSim.SimWorldGameMode`，其为兼容 AirSim 输入刻意不接管 CARLA `SpectatorPawn`，导致 `ego_vehicle.py` 更新观察者位姿不会反映到主视口。
+- **解决方案**：启动 `carla_bridge/main.py` 时附带 `--game-mode CARLA`（或在 `town` 后传 `Town01?GAME=CARLA`），通过 `load_world("Town01?GAME=CARLA")` 切换至纯 `CarlaGameMode` 即可恢复第三人称追尾视角。
+
+### 20. Dreamview 长期停留在 `Please send car initial position and map data.`，左侧菜单置灰
+- **现象 / 日志**：即使 `cyber_channel` 已确认持续输出 `/apollo/localization/pose` 与 `/apollo/canbus/chassis`，新打开或强制刷新 Dreamview 后仍只显示大 Logo 与 `Please send car initial position and map data.`，`Layer Menu` 与 `Route Editing` 不可点。
+- **根本原因**：仓库 `carla_town*` 地图的 `signal` 元素缺少 `subsignal` 字段，而 Apollo `v8.0.0` Dreamview 默认 `showMapSignal: true`，渲染红绿灯时在 `traffic_signals.js` 抛出空值异常，阻断了 `STORE.setInitializationStatus(true)` 执行。
+- **解决方案**：将 `<WORKDIR>/apollo/modules/dreamview/frontend/dist/parameters.json` 中的 `"showMapSignal":{"default":true,"menuId":"mapSignal"}` 改为 `false`，然后在浏览器按 `Ctrl + Shift + R` 强制刷新。
+
+### 21. 高负载下 GPU 相机话题断流，或重连同名 `?GAME=CARLA` 地图时模拟器段错误崩溃
+- **现象 / 日志**：开启 AMD 核显 RADV 或低配渲染跑双路相机时，`sensor.py` 偶发因 GPU 图像晚到几个毫秒被旧版严格帧号比对丢弃导致相机帧率跌零；或已加载 `Town01?GAME=CARLA` 后重启 `carla_bridge` 若再次触发 `load_world`，OpenHUTB 抛出 `Signal 11` 闪退。
+- **根本原因**：旧版 `_update_synchronous_sensor` 仅接受完全等于当前步 `frame` 的图像；而 OpenHUTB 对已经处于 `Town01` 的实例再次 `load_world("Town01?GAME=CARLA")` 容易在场景重建阶段段错误。
+- **解决方案**：当前 `sensor/sensor.py` 已改为保留并发布最新 `<= frame` 帧以消除低频相机断流，`main.py` 已在地图匹配前自动剥离 `?GAME=` 查询串（同名地图安全跳过重复 `load_world`，仅在确需重置时加 `--reload-world`）。
 
 ---
 

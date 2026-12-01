@@ -15,7 +15,7 @@ from modules.common_msgs.perception_msgs.traffic_light_detection_pb2 import (
     TrafficLight as ApolloTrafficLight,
 )
 
-from actor.actor import Actor
+from carla_bridge.actor.actor import Actor
 
 
 class Traffic(Actor):
@@ -87,4 +87,6 @@ class TrafficLight(Actor):
         opendrive_id = self.carla_actor.get_opendrive_id()
         carla_map = self.carla_actor.get_world().get_map()
         light_waypoint = carla_map.get_waypoint(self.carla_actor.get_location())
+        if light_waypoint is None:
+            return f"signal_unknown_{opendrive_id}"
         return f"signal_{light_waypoint.road_id}_{opendrive_id}"

@@ -1,6 +1,6 @@
 # 实机截图与演示效果
 
-本页汇总 `apollo_bridge` 在 **原生 Ubuntu 22.04（Apollo `v8.0.0` + CARLA `0.9.14`）**、**Windows/WSL2（CARLA `0.9.14` / OpenHUTB `2.10.1`）** 以及上游调优控制器下的实测画面与闭环数据，对应操作流程请参阅 [入门与完整部署指南](GettingStarted.md) 与 [改进 MPC 控制器说明](RefinedController.md)。
+本页汇总 `apollo_bridge` 在 **原生 Ubuntu 22.04（Apollo `v8.0.0` + CARLA `0.9.14` / OpenHUTB `v2.10.1`）**、**Windows/WSL2（CARLA `0.9.14` / OpenHUTB `2.10.1`）** 以及上游调优控制器下的实测画面与闭环数据，对应操作流程请参阅 [入门与完整部署指南](GettingStarted.md)、[Apollo v8.0.0 与 OpenHUTB 适配指南](OpenHUTB_Apollo8.md) 与 [改进 MPC 控制器说明](RefinedController.md)。
 
 ---
 
@@ -35,13 +35,39 @@
 
 ---
 
-## 2. CARLA / OpenHUTB 3D 场景与系统架构
+## 2. 原生 Ubuntu 22.04 闭环实测（Apollo `v8.0.0` + OpenHUTB `v2.10.1`）
 
-### 2.1 系统双向通信架构
+### 2.1 OpenHUTB 纯 CARLA 第三人称追尾视角（`Town01?GAME=CARLA`）
+
+使用 `--game-mode CARLA` 切换出 OpenHUTB 默认 AirSim `SimWorldGameMode` 后，模拟器主窗口实时追尾显示 `Town01` 路段上的 Lincoln MKZ 自车：
+
+![OpenHUTB Town01 纯 CARLA 追尾视角](images/ubuntu_openhutb_carla_mode.jpg)
+
+### 2.2 OpenHUTB 前视相机与四画面闭环关键帧
+
+来自 `/apollo/sensor/camera/front_6mm/image/compressed` 的实时前视相机画面：
+
+![OpenHUTB Town01 前视相机行驶画面](images/ubuntu_openhutb_town01_front_cam.jpg)
+
+同步采集的 Dreamview + OpenHUTB 3D + 前视相机 + CyberRT 遥测四画面闭环过程关键帧（含待命、直线加速、90° 左转与平稳进站，完整流程与启动命令详见 [Apollo v8.0.0 与 OpenHUTB 适配指南](OpenHUTB_Apollo8.md)）：
+
+![Apollo v8.0.0 与 OpenHUTB 2.10.1 四画面闭环关键帧](images/ubuntu_openhutb_closed_loop_4panel.jpg)
+
+| 验收项目 | OpenHUTB `v2.10.1` 实测关键指标 |
+| :--- | :--- |
+| **无路由待命零蠕动** | 位移 `0.0000 m`，车速 `0.0000 m/s`，`brake = 50%` |
+| **62.36 秒长时压测** | 累计行驶 `134.34 m`（净位移 `115.37 m`），最高车速 `13.55 m/s`，定位 & LiDAR `13.01 Hz`（`811` 帧），前视相机 `3.24 Hz`（`202` 帧），零 `Xid 31` |
+| **72.0 秒四画面闭环** | 由 `(339.296, -183.888)` 出发经 90° 左转驶向 `Town01 North Road`，累计路径 `153.75 m`（净位移 `133.37 m`），最高车速 `12.21 m/s`，规划最高 `201` 点 |
+
+---
+
+## 3. CARLA / OpenHUTB 3D 场景与系统架构
+
+### 3.1 系统双向通信架构
 
 ![仿真桥系统架构图](images/bridge_architecture.svg)
 
-### 2.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景
+### 3.2 CARLA 0.9.14 Town01 与 OpenHUTB 2.10.1 Town10HD 仿真场景
 
 CARLA 0.9.14 原生 Town01 中 Lincoln MKZ 自车运行画面：
 
@@ -53,7 +79,7 @@ OpenHUTB 2.10.1 Town10HD 仿真世界加载实测（RPC `:2000`、24 个场景 A
 
 ---
 
-## 3. 上游参考联仿动图与控制器演示
+## 4. 上游参考联仿动图与控制器演示
 
 上游仓库联合仿真综合视角动图（Dreamview + CARLA 协同视角）：
 

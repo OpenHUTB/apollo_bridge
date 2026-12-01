@@ -10,7 +10,6 @@
 Classes to handle Carla gnsss
 """
 
-from cyber.python.cyber_py3 import cyber_time
 from modules.common_msgs.localization_msgs.gps_pb2 import Gps
 from modules.common_msgs.sensor_msgs.gnss_best_pose_pb2 import GnssBestPose
 from modules.common_msgs.sensor_msgs.heading_pb2 import Heading
@@ -96,7 +95,7 @@ class Gnss(Sensor):
         :param carla_gnss_measurement: carla gnss measurement object
         :type carla_gnss_measurement: carla.GnssMeasurement
         """
-        now_cyber_time = cyber_time.Time.now().to_sec()
+        now_cyber_time = self.node.get_time()
         frame_id = "ego_vehicle/gnss"
 
         gnss_navsatfix_msg = GnssBestPose()

@@ -21,7 +21,6 @@ except ImportError:
 from abc import abstractmethod
 from threading import Lock
 
-from cyber.python.cyber_py3 import cyber_time
 from modules.common_msgs.sensor_msgs.conti_radar_pb2 import ContiRadar
 from modules.common_msgs.sensor_msgs.pointcloud_pb2 import PointCloud
 from modules.common_msgs.transform_msgs.transform_pb2 import TransformStamped
@@ -102,7 +101,7 @@ class Sensor(Actor):
 
         transform = TransformStamped()
 
-        transform.header.timestamp_sec = cyber_time.Time.now().to_sec()
+        transform.header.timestamp_sec = self.node.get_time()
 
         transform.header.frame_id = frame_id
         transform.child_frame_id = child_frame_id
@@ -198,36 +197,35 @@ class Sensor(Actor):
                 return
 
     def _update_synchronous_sensor(self, frame, timestamp):
-        while not self.next_data_expected_time or (
-            not self.queue.empty()
-            or self.next_data_expected_time
-            and self.next_data_expected_time < timestamp
-        ):
-            while True:
-                try:
+        latest_data = None
+        while True:
+            try:
+                expect_now = latest_data is None and (
+                    not self.next_data_expected_time
+                    or self.next_data_expected_time <= timestamp + 1e-6
+                )
+                if expect_now:
                     carla_sensor_data = self.queue.get(timeout=0.001)
-                    if carla_sensor_data.frame == frame:
-                        # self.log.info("{}({}): process {}".format(self.__class__.__name__,
-                        #                                                self.get_id(), frame))
-                        self.write_tf(
-                            trans.carla_transform_to_cyber_pose(
-                                carla_sensor_data.transform
-                            ),
-                            timestamp,
-                        )
-                        self.sensor_data_updated(carla_sensor_data)
-                        return
-                    elif carla_sensor_data.frame < frame:
-                        pass
-                        # self.log.info("{}({}): skipping old frame {}, expected {}".format(
-                        #     self.__class__.__name__,
-                        #     self.get_id(),
-                        #     carla_sensor_data.frame,
-                        #     frame))
-                except queue.Empty:
-                    #     self.log.info("{}({}): Expected Frame {} not received".format(
-                    #         self.__class__.__name__, self.get_id(), frame))
-                    return
+                else:
+                    carla_sensor_data = self.queue.get_nowait()
+
+                if carla_sensor_data.frame == frame:
+                    latest_data = carla_sensor_data
+                    break
+                if carla_sensor_data.frame < frame:
+                    latest_data = carla_sensor_data
+                else:
+                    latest_data = carla_sensor_data
+                    break
+            except queue.Empty:
+                break
+
+        if latest_data is not None:
+            self.write_tf(
+                trans.carla_transform_to_cyber_pose(latest_data.transform),
+                latest_data.timestamp,
+            )
+            self.sensor_data_updated(latest_data)
 
     def update(self, frame, timestamp):
         if self.synchronous_mode:

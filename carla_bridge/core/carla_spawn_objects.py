@@ -25,6 +25,7 @@ sys.path.append("../")
 import json
 import math
 import os
+import time
 
 from transforms3d.euler import euler2quat
 
@@ -39,13 +40,13 @@ class CarlaSpawnObjects:
     Derive from this class and implement method sensors()
     """
 
-    def __init__(self, bridge_node):
+    def __init__(self, bridge_node, objects_definition_file=None):
         self.bridge_node = bridge_node
         self.log = bridge_node.log
         self.actor_factory = bridge_node.actor_factory
 
-        self.objects_definition_file = (
-                os.path.dirname(os.path.dirname(__file__)) + "/config/objects.json"
+        self.objects_definition_file = objects_definition_file or (
+            os.path.dirname(os.path.dirname(__file__)) + "/config/objects.json"
         )
 
         self.players = []
@@ -124,12 +125,18 @@ class CarlaSpawnObjects:
 
             ego_vehicle_spawned = False
             while not ego_vehicle_spawned:
+                if not self.bridge_node.ok() or (
+                    self.bridge_node.shutdown and self.bridge_node.shutdown.is_set()
+                ):
+                    return
                 actors = self.actor_factory.actors.copy()
                 for uid, act in actors.items():
                     if isinstance(act, EgoVehicle):
                         ego_vehicle_spawned = True
                         self.setup_sensors(vehicle["sensors"], uid)
                         break
+                if not ego_vehicle_spawned:
+                    time.sleep(0.05)
                     
     def setup_sensors(self, sensors, attached_vehicle_id=None):
         """

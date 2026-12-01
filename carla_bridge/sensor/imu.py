@@ -8,7 +8,6 @@ Classes to handle Carla imu sensor
 """
 
 
-from cyber.python.cyber_py3 import cyber_time
 from modules.common_msgs.localization_msgs.imu_pb2 import CorrectedImu
 
 from carla_bridge.sensor.sensor import Sensor
@@ -81,7 +80,7 @@ class ImuSensor(Sensor):
         :type carla_imu_measurement: carla.IMUMeasurement
         """
         imu_msg = CorrectedImu()
-        imu_msg.header.timestamp_sec = cyber_time.Time.now().to_sec()
+        imu_msg.header.timestamp_sec = self.node.get_time()
         imu_msg.header.frame_id = "ego_vehicle/default"
 
         # Carla uses a left-handed coordinate convention (X forward, Y right, Z up).
