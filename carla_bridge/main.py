@@ -20,8 +20,10 @@ import carla
 import yaml
 from cyber.proto.clock_pb2 import Clock
 
+from carla_bridge.actor.ego_vehicle import EgoVehicle
 from carla_bridge.core.actor_factory import ActorFactory
 from carla_bridge.core.carla_spawn_objects import CarlaSpawnObjects
+from carla_bridge.core.drone_follower import AirSimDroneFollower
 from carla_bridge.core.node import CyberNode
 from carla_bridge.utils.logurus import init_log
 
@@ -32,7 +34,7 @@ class CarlaCyberBridge(CyberNode):
     # wait for this time until a next tick is triggered.
     VEHICLE_CONTROL_TIMEOUT = 1.0
 
-    def __init__(self, relay_host=None, relay_port=None):
+    def __init__(self, relay_host=None, relay_port=None, drone_config=None):
         super().__init__("cyber_bridge_node", relay_host=relay_host, relay_port=relay_port)
         self.spawn_objects_node = None
         self.timestamp = None
@@ -48,6 +50,9 @@ class CarlaCyberBridge(CyberNode):
         self.carla_world = None
         self.carla_parameters = None
         self.objects_definition_file = None
+        self.drone_config = drone_config
+        self.drone_follower = None
+        self._ego_vehicle_actor = None
         self.log = None
 
     def stop_node(self):
@@ -89,6 +94,20 @@ class CarlaCyberBridge(CyberNode):
 
         # actor factory
         self.actor_factory = ActorFactory(self, carla_world, self.log, self.sync_mode)
+        if self.drone_config:
+            self.drone_follower = AirSimDroneFollower(
+                carla_world,
+                log=self.log,
+                host=self.drone_config["host"],
+                port=self.drone_config["port"],
+                vehicle_name=self.drone_config["vehicle_name"],
+                mode=self.drone_config["mode"],
+                back_m=self.drone_config["back_m"],
+                height_m=self.drone_config["height_m"],
+                pitch_deg=self.drone_config["pitch_deg"],
+                flight_speed=self.drone_config["flight_speed"],
+                flight_interval=self.drone_config["flight_interval"],
+            )
 
         # Communication topics
         self.clock_writer = self.new_writer("/clock", Clock, 10)
@@ -155,6 +174,31 @@ class CarlaCyberBridge(CyberNode):
         :return:
         """
         self.actor_factory.update_actor_states(frame_id, timestamp)
+        self._update_drone_follower(frame_id)
+
+    def _get_ego_carla_actor(self):
+        if self._ego_vehicle_actor is not None:
+            return self._ego_vehicle_actor
+        if self.actor_factory is None:
+            return None
+        with self.actor_factory.lock:
+            for actor in self.actor_factory.actors.values():
+                if isinstance(actor, EgoVehicle):
+                    self._ego_vehicle_actor = actor.carla_actor
+                    return self._ego_vehicle_actor
+        return None
+
+    def _update_drone_follower(self, frame_id):
+        if self.drone_follower is None:
+            return
+        ego_actor = self._get_ego_carla_actor()
+        if ego_actor is None:
+            return
+        try:
+            self.drone_follower.update(ego_actor.get_transform(), frame_id)
+        except Exception as exc:  # pylint: disable=W0718
+            if self.log:
+                self.log.warning(f"Drone follower update skipped: {exc}")
 
     def update_clock(self, carla_timestamp):
         """
@@ -195,6 +239,8 @@ class CarlaCyberBridge(CyberNode):
             self.synchronous_mode_update_thread.join(timeout=5.0)
         if self.log:
             self.log.info("Object update finished.")
+        if self.drone_follower is not None:
+            self.drone_follower.close()
         if self.actor_factory is not None:
             for uid in list(self._registered_actors or []):
                 try:
@@ -240,6 +286,23 @@ def _parse_args():
     )
     parser.add_argument("--relay-host", default=None, help="CyberRT relay host")
     parser.add_argument("--relay-port", type=int, default=None, help="CyberRT relay port")
+    parser.add_argument(
+        "--drone-follow",
+        action="store_true",
+        help="Follow Apollo ego vehicle using OpenHUTB AirSim multirotor drone",
+    )
+    parser.add_argument("--airsim-host", default=None, help="AirSim RPC host (default 127.0.0.1)")
+    parser.add_argument("--airsim-port", type=int, default=None, help="AirSim RPC port (default 41451)")
+    parser.add_argument("--airsim-vehicle", default=None, help="AirSim vehicle name (default '')")
+    parser.add_argument(
+        "--drone-mode",
+        choices=["pose", "flight"],
+        default=None,
+        help="Drone tracking backend: pose (simSetVehiclePose) or flight (moveToPosition)",
+    )
+    parser.add_argument("--drone-back", type=float, default=None, help="Distance (m) behind ego vehicle")
+    parser.add_argument("--drone-height", type=float, default=None, help="Height (m) above ego vehicle")
+    parser.add_argument("--drone-pitch", type=float, default=None, help="Drone pitch angle (deg)")
     return parser.parse_args()
 
 
@@ -275,6 +338,43 @@ def _resolve_relay_config(args, carla_parameters):
     return host, port
 
 
+def _resolve_drone_config(args, carla_parameters):
+    cfg = carla_parameters.get("drone_follow", {}) or {}
+    enabled = bool(args.drone_follow or cfg.get("enabled", False))
+    if not enabled:
+        return None
+    return {
+        "host": args.airsim_host or cfg.get("host") or "127.0.0.1",
+        "port": int(args.airsim_port or cfg.get("port", 41451)),
+        "vehicle_name": (
+            args.airsim_vehicle if args.airsim_vehicle is not None else cfg.get("vehicle_name", "")
+        ),
+        "mode": args.drone_mode or cfg.get("mode") or "pose",
+        "back_m": float(args.drone_back if args.drone_back is not None else cfg.get("back_m", 10.0)),
+        "height_m": float(
+            args.drone_height if args.drone_height is not None else cfg.get("height_m", 10.0)
+        ),
+        "pitch_deg": float(
+            args.drone_pitch if args.drone_pitch is not None else cfg.get("pitch_deg", 0.0)
+        ),
+        "flight_speed": float(cfg.get("flight_speed", 15.0)),
+        "flight_interval": int(cfg.get("flight_interval", 5)),
+    }
+
+
+def _map_name_matches(current_map, target_map_name):
+    """Compare current CARLA/OpenHUTB map path against target map name."""
+    if not current_map or not target_map_name:
+        return False
+    cur_norm = current_map.strip().lower()
+    tgt_norm = target_map_name.strip().lower()
+    if cur_norm == tgt_norm or cur_norm.endswith("/" + tgt_norm):
+        return True
+    cur_short = cur_norm.rsplit("/", 1)[-1]
+    tgt_short = tgt_norm.rsplit("/", 1)[-1]
+    return cur_short == tgt_short
+
+
 def main():
     """
     main function for carla simulator Cyber bridge
@@ -296,6 +396,7 @@ def main():
     carla_parameters["town"] = _normalize_town_with_game_mode(carla_parameters.get("town"), game_mode)
 
     relay_host, relay_port = _resolve_relay_config(args, carla_parameters)
+    drone_config = _resolve_drone_config(args, carla_parameters)
 
     carla_client = None
     carla_world = None
@@ -312,9 +413,18 @@ def main():
     signal.signal(signal.SIGTERM, _handle_signal)
 
     try:
-        carla_bridge = CarlaCyberBridge(relay_host=relay_host, relay_port=relay_port)
+        carla_bridge = CarlaCyberBridge(
+            relay_host=relay_host,
+            relay_port=relay_port,
+            drone_config=drone_config,
+        )
         if relay_host:
             log.info(f"Connected to CyberRT relay at {relay_host}:{relay_port}")
+        if drone_config:
+            log.info(
+                f"AirSim drone follower enabled ({drone_config['host']}:{drone_config['port']}, "
+                f"mode={drone_config['mode']}, back={drone_config['back_m']}m, height={drone_config['height_m']}m)"
+            )
         log.info(
             f"Trying to connect to {carla_parameters['host']}:{carla_parameters['port']}"
         )
@@ -328,13 +438,7 @@ def main():
         target_town = carla_parameters["town"]
         target_map_name = target_town.split("?", 1)[0] if target_town else ""
         current_map = carla_world.get_map().name
-        map_matches = bool(
-            target_map_name
-            and (
-                current_map == target_map_name
-                or current_map.endswith("/" + target_map_name)
-            )
-        )
+        map_matches = _map_name_matches(current_map, target_map_name)
         if target_town and (args.reload_world or not map_matches):
             log.info(f"Loading world '{target_town}' (current: '{current_map}')...")
             carla_client.load_world(target_town)

@@ -86,6 +86,9 @@ class ObjectSensor(PseudoActor):
             # currently only Vehicles, Walkers and Static Obstacles are added to the object array
             if self.parent is None or self.parent.uid != actor_id:
                 actor = self.actor_list[actor_id]
+                type_id = getattr(getattr(actor, "carla_actor", None), "type_id", "").lower()
+                if "airsim" in type_id or "drone" in type_id:
+                    continue
                 if (
                     isinstance(actor, Vehicle)
                     and not actor.carla_actor.attributes.get("role_name")

@@ -39,9 +39,12 @@ flowchart LR
 | 模块 / 文件 | 改动与修复内容 |
 | :--- | :--- |
 | [relay_protocol.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/relay_protocol.py) / [relay_client.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/relay_client.py) / [cyber_relay.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/cyber_relay.py) | 新增跨 Python 版本 TCP CyberRT 中继协议、宿主机客户端与容器侧持久化转发服务 |
-| [requirements_openhutb.txt](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/requirements_openhutb.txt) | 声明宿主机 Python 3.10 虚拟环境所需的 `numpy==1.26.4`、`opencv-python-headless`、`protobuf==3.20.3` 等依赖 |
-| [main.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/main.py) | 修复 `.daemo = True` 拼写错误为 `.daemon = True`；修复 `finally:` 判空、退出顺序（先 `carla_bridge.destroy()` 再切回异步）与 `3.0s` 异常断连超时；补充 `SIGINT`/`SIGTERM` 处理；新增 `--config`、`--host`、`--port`、`--town`、`--game-mode`、`--reload-world`、`--objects-file`、`--relay`、`--relay-host`、`--relay-port`；新增 `_normalize_town_with_game_mode` 自动拼接 `?GAME=CARLA`，并在比较地图时剥离 `?` 查询参数以跳过同名地图重复 `load_world` |
-| [settings.yaml](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/config/settings.yaml) | 新增 `game_mode: ''` 与 `cyber_relay` 默认配置段 |
+| [drone_follower.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/drone_follower.py) | 新增轻量级纯 Python MsgPack-RPC AirSim 客户端与 `AirSimDroneFollower`，自动标定 CARLA ↔ AirSim NED 坐标偏移并控制默认 `airsim.drone` 实时跟踪 Apollo 自车（支持 `pose` / `flight` 双模式） |
+| [requirements_openhutb.txt](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/requirements_openhutb.txt) | 声明宿主机 Python 3.10 虚拟环境所需的 `numpy==1.26.4`、`opencv-python-headless`、`protobuf==3.20.3`、`msgpack>=1.0.0` 等依赖 |
+| [main.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/main.py) | 修复 `.daemo = True` 拼写错误为 `.daemon = True`；修复 `finally:` 判空与 `3.0s` 异常断连超时；新增 `--config`、`--host`、`--port`、`--town`、`--game-mode`、`--reload-world`、`--objects-file`、`--relay`、`--drone-follow`、`--drone-mode`、`--drone-back`、`--drone-height`、`--drone-pitch` 等参数及 `_map_name_matches` 地图匹配逻辑 |
+| [settings.yaml](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/config/settings.yaml) | 新增 `game_mode: ''`、`cyber_relay` 与 `drone_follow`（默认均 `enabled: False` 保持向后兼容）配置段 |
+| [object_sensor.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/object_sensor.py) | 显式忽略 `airsim` / `drone` Actor，避免跟踪无人机进入 `/apollo/perception/obstacles` 干扰规控 |
+| [carla_town10hd/default_end_way_point.txt](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/map/carla_town10hd/default_end_way_point.txt) | 新增 `Town10HD` 3 个通过 Dreamview `CheckRoutingPoint` 校验的预设路由终点 |
 | [node.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/node.py) | 统一封装原生 `cyber_py3` 与 TCP Relay 双模式，并将 `destroy()` 内误调的 `self.shutdown()` 修正为 `CyberNode.shutdown(self)` |
 | [sensor.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/sensor.py) / [gnss.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/gnss.py) / [imu.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/imu.py) | 改用 `self.node.get_time()` 解除对 `cyber_time` 的强耦合；修复 `_update_synchronous_sensor` 在 GPU 相机渲染慢于仿真步长时丢弃滞后帧导致低频相机断流的问题 |
 | [camera.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/camera.py) / [lidar.py](https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/lidar.py) | `.tostring()` → `.tobytes()`、`numpy.bool` → `bool`、`numpy.fromstring(bytes(...))` → `numpy.frombuffer(...).copy()`，兼容 NumPy `1.26` |
@@ -74,9 +77,36 @@ for deb in libomp5-14_*.deb libc++1-14_*.deb libc++abi1-14_*.deb libunwind-14_*.
 done
 ```
 
-### 4.3 配置 AirSim `settings.json` 跳过交互弹窗
+### 4.3 配置 AirSim `settings.json`（支持默认无人机跟踪或纯 CARLA 模式）
 
 在启动 OpenHUTB 前配置 `Documents/AirSim/settings.json`（若当前用户 `$HOME/Documents` 权限受限，可通过独立环境变量 `HOME=<WORKDIR>/airsim_home` 隔离）：
+
+**推荐：保留默认无人机模式（`Multirotor`，用于空地协同跟踪 Apollo 自车）：**
+
+```json
+{
+  "SeeDocsAt": "https://github.com/Microsoft/AirSim/blob/main/docs/settings.md",
+  "SettingsVersion": 1.2,
+  "SimMode": "Multirotor",
+  "Vehicles": {
+    "SimpleFlight": {
+      "VehicleType": "SimpleFlight",
+      "AutoCreate": true,
+      "Cameras": {
+        "0": {
+          "CaptureSettings": [
+            { "ImageType": 0, "Width": 640, "Height": 360 }
+          ],
+          "X": 0.5, "Y": 0.0, "Z": 0.1,
+          "Pitch": -30.0, "Roll": 0.0, "Yaw": 0.0
+        }
+      }
+    }
+  }
+}
+```
+
+**备选：纯地面车辆模式（配合 `--game-mode CARLA`）：**
 
 ```json
 {
@@ -130,15 +160,29 @@ pip install --no-deps <OPENHUTB_DIR>/PythonAPI/carla/dist/hutb-2.10.1-cp310-cp31
    LD_LIBRARY_PATH="<WORKDIR>/extra_libs/usr/lib/x86_64-linux-gnu:<WORKDIR>/extra_libs/usr/lib/llvm-14/lib:${LD_LIBRARY_PATH:-}" \
    <OPENHUTB_DIR>/CarlaUE4.sh -nosound -windowed -ResX=960 -ResY=540 -quality-level=Low -carla-rpc-port=2000
    ```
-4. **宿主机 Python 3.10 启动 `carla_bridge`（`--game-mode CARLA --relay`）**：
+4. **宿主机 Python 3.10 启动 `carla_bridge`**：
+   > 若 `<WORKDIR>/apollo/bazel-bin` 为指向容器内 `/apollo/.cache/...` 的绝对软链接，宿主机侧请将 `PYTHONPATH` 中的 `bazel-bin` 解析为宿主机实际缓存路径（`<WORKDIR>/apollo/.cache/bazel/<hash>/execroot/apollo/bazel-out/k8-fastbuild/bin`），否则宿主机 Python 将报 `ModuleNotFoundError: No module named 'cyber.proto.clock_pb2'`。
+
+   **推荐方式 A：默认 `Town10HD` 地图 + 默认 `Multirotor` 无人机空地协同跟踪（`--drone-follow`）**：
    ```bash
-   PYTHONPATH=<WORKDIR>/apollo_bridge:<WORKDIR>/apollo/modules:<WORKDIR>/apollo:<WORKDIR>/apollo/bazel-bin \
+   BAZEL_BIN=$(find <WORKDIR>/apollo/.cache/bazel -path "*/execroot/apollo/bazel-out/k8-fastbuild/bin" -maxdepth 6 | head -n 1)
+   PYTHONPATH=<WORKDIR>/apollo_bridge:<WORKDIR>/apollo/modules:<WORKDIR>/apollo:${BAZEL_BIN} \
+   <WORKDIR>/openhutb_venv/bin/python -u <WORKDIR>/apollo_bridge/carla_bridge/main.py \
+     --host 127.0.0.1 --port 2000 --town Town10HD \
+     --relay --relay-host 127.0.0.1 --relay-port 20005 --drone-follow \
+     --objects-file <WORKDIR>/apollo/modules/carla_bridge/config/objects.json
+   ```
+   随后在浏览器访问 `http://localhost:8888/`，选择 **`Carla Bridge` | `Mkz Example` | `Carla Town10hd`**（使用默认 `Town10HD` 时请同步将 `global_flagfile.txt` 末尾设为 `--map_dir=/apollo/modules/map/data/carla_town10hd`），开启 5 个核心模块（`Routing`、`Prediction`、`Planning`、`Control`、`Storytelling`），在 `Route Editing` 或 `Tasks → Default Routing` 下发预设终点即可。
+
+   **方式 B：切为纯 CARLA 第三人称追尾视角（`Town01?GAME=CARLA`）**：
+   ```bash
+   PYTHONPATH=<WORKDIR>/apollo_bridge:<WORKDIR>/apollo/modules:<WORKDIR>/apollo:${BAZEL_BIN} \
    <WORKDIR>/openhutb_venv/bin/python -u <WORKDIR>/apollo_bridge/carla_bridge/main.py \
      --host 127.0.0.1 --port 2000 --town Town01 --game-mode CARLA \
      --relay --relay-host 127.0.0.1 --relay-port 20005 \
      --objects-file <WORKDIR>/apollo/modules/carla_bridge/config/objects.json
    ```
-   随后在浏览器访问 `http://localhost:8888/`，选择 **`Carla Bridge` | `Mkz Example` | `Carla Town01`**，开启 5 个核心模块（`Routing`、`Prediction`、`Planning`、`Control`、`Storytelling`），在 `Route Editing` 下发终点即可自动行驶。
+   随后在 Dreamview 选择 **`Carla Bridge` | `Mkz Example` | `Carla Town01`** 即可。
 
 ---
 
@@ -164,3 +208,28 @@ pip install --no-deps <OPENHUTB_DIR>/PythonAPI/carla/dist/hutb-2.10.1-cp310-cp31
 ### Dreamview + OpenHUTB 3D + 前视相机 + 遥测四画面闭环关键帧
 
 ![Apollo v8.0.0 与 OpenHUTB 2.10.1 四画面闭环关键帧](images/ubuntu_openhutb_closed_loop_4panel.jpg)
+
+---
+
+## 7. `Town10HD` 默认地图 + 默认 `Multirotor` 无人机空地协同实测验收
+
+响应对默认场景与无人机跟随视角的评审要求，在 **不切换 `--game-mode CARLA`** 的条件下保留 OpenHUTB 默认 `Town10HD` 地图与 `SimMode: "Multirotor"`（`SimpleFlight`）无人机模式，通过 `--drone-follow` 连接 AirSim `:41451` 端口，实现无人车规划控制与无人机空中跟拍协同闭环：
+
+| 验收项目 | `Town10HD` + 默认无人机模式实测关键指标 |
+| :--- | :--- |
+| **无路由待命零蠕动（Gate A）** | 自车漂移 `0.0000 m`，车速 `0.0000 m/s`，`brake = 50.0%`，无人机水平跟踪误差 `0.0000 m` |
+| **64.43 秒 `Town10HD` 长时闭环压测** | 由 `(-48.582, 60.628)` 自动起步并在街区转弯驶向 `(-89.122, 127.474)`，累计行驶 `111.82 m`（净位移 `78.18 m`），最高车速 `15.998 m/s`，`planning_ready_count = 371/413`（最高 `216` 点），`/apollo/control` `7483` 条；无人机同步飞行 `115.9 m`，水平平均跟踪误差 **`0.286 m`**（最大 `0.802 m`），相对车身平均高度 `10.424 m`，零 `Xid 31` |
+| **68.0 秒四画面空地协同录制验收** | 从非路口主干道 `(-67.253, -27.984)` 出发经 `6.0 s` 待命后穿过中心路口（`first_brake = 50.0% → min_brake = 0.0%`，`max_throttle = 84.38%`，`estop_seen = False`），无人机水平平均误差 **`0.1374 m`**（最大 `0.2359 m`）；同步采集 OpenHUTB 3D 视口（`498` 帧）+ 无人机机载相机（`46` 帧）+ Dreamview `Carla Town10hd`（`102` 帧，零 JS 异常）+ 前视相机遥测，输出 `5.43 MiB` H.264 视频 |
+| **Gate C 优雅退出与兼容保护** | `SIGINT` 后 `0.411 s`–`0.817 s` 退出并恢复异步模式；`object_sensor.py` 自动过滤 `airsim.drone`，不会误将无人机发布为路面障碍物 |
+
+### OpenHUTB `Town10HD` 默认无人机跟踪 3D 主视口画面
+
+![OpenHUTB Town10HD 默认无人机跟踪 3D 视角](images/ubuntu_openhutb_town10_drone_view.jpg)
+
+### 无人机机载下视相机实时画面（AirSim Camera 0, Pitch -30°）
+
+![OpenHUTB Town10HD 无人机机载俯视相机画面](images/ubuntu_openhutb_town10_drone_fpv.jpg)
+
+### `Town10HD` 空地协同四画面闭环关键帧
+
+![Apollo v8.0.0 与 OpenHUTB Town10HD 空地协同四画面关键帧](images/ubuntu_openhutb_town10_drone_4panel.jpg)

@@ -137,17 +137,19 @@
 ### 17. 连接 OpenHUTB `v2.10.x` 报 `Version mismatch` / `std::bad_alloc`，或 `hutb-*.whl` 无法在容器内安装
 - **现象 / 日志**：容器内 Python `3.6.9` 使用旧版 `carla-0.9.14-py3.7-linux-x86_64.egg` 连接 OpenHUTB `v2.10.1` 立即报 `Client API version = 0.9.14` / `Simulator API version = 3826207bc-dirty` 并触发 `terminate called after throwing an instance of 'std::bad_alloc'`；同时官方提供的 `hutb-2.10.1-cp310-cp310-linux_x86_64.whl` 仅支持 Python `3.10`。
 - **根本原因**：OpenHUTB `v2.10.x` 已升级至 CARLA `0.9.16` 协议及扩展 API，必须与匹配的 `hutb` 客户端配对，且其 `cp310` wheel 与 Apollo `v8.0.0` 容器的 `cyber_py3`（Python `3.6.9`）ABI 不同。
-- **解决方案**：采用宿主机 Python `3.10` 虚拟环境 + 容器内 TCP Relay 模式：容器内运行 `cyber_relay.py`，宿主机虚拟环境安装 `carla_bridge/requirements_openhutb.txt` 与 `--no-deps` 安装 `hutb-*.whl` 后使用 `--relay` 参数启动 `carla_bridge/main.py`（详见 [Apollo v8.0.0 与 OpenHUTB 适配指南](OpenHUTB_Apollo8.md)）。
+- **解决方案**：采用宿主机 Python `3.10` 虚拟环境 + 容器内 TCP Relay 模式：容器内运行 `cyber_relay.py`，宿主机虚拟环境安装 `carla_bridge/requirements_openhutb.txt`（含 `msgpack>=1.0.0`）与 `--no-deps` 安装 `hutb-*.whl` 后使用 `--relay` 参数启动 `carla_bridge/main.py`（注意宿主机 `PYTHONPATH` 需指向实际的宿主机 `bazel-bin` 目录，避免 `<WORKDIR>/apollo/bazel-bin` 绝对软链接失效；详见 [Apollo v8.0.0 与 OpenHUTB 适配指南](OpenHUTB_Apollo8.md)）。
 
 ### 18. 启动 OpenHUTB `CarlaUE4.sh` 缺少 `libc++.so.1` / `libc++abi.so.1`，或卡在 `"Choose Vehicle"` 弹窗无 RPC 响应
 - **现象 / 日志**：Ubuntu 22.04 直接启动 `CarlaUE4.sh` 报找不到 `libomp.so.5`、`libc++.so.1`、`libc++abi.so.1` 或 `libunwind.so.1`；启动后端口 `2000` 虽处于监听状态，但桌面弹出 `"Choose Vehicle"` 对话框并导致 `carla.Client` 连接超时（部分系统若默认 `$HOME/Documents` 权限受限也会导致设置无法读取）。
 - **根本原因**：OpenHUTB 二进制依赖 LLVM-14 C++ 运行库；此外 OpenHUTB 默认未指定 AirSim `SimMode` 时会在主线程阻塞等待用户弹窗选择载体类型。
 - **解决方案**：安装或无 `sudo` 解包 `libomp5-14`、`libc++1-14`、`libc++abi1-14`、`libunwind-14` 并加入 `LD_LIBRARY_PATH`；在 `$HOME/Documents/AirSim/settings.json`（或通过独立 `HOME=<WORKDIR>/airsim_home`）写入 `"SettingsVersion": 1.2` 与 `"SimMode": "Car"` 自动跳过弹窗。
 
-### 19. OpenHUTB 3D 窗口画面始终卡在半空中的静止黑色 SUV，不随 Apollo 自车移动
-- **现象 / 日志**：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆黑色静止 `PhysXCar` 的视角。
+### 19. OpenHUTB 3D 窗口画面始终卡在半空中的静止载体，不随 Apollo 自车移动
+- **现象 / 日志**：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆静止载体（如黑色 `PhysXCar` 或原地悬停无人机）的视角。
 - **根本原因**：OpenHUTB 默认 `GameMode` 为 `/Script/AirSim.SimWorldGameMode`，其为兼容 AirSim 输入刻意不接管 CARLA `SpectatorPawn`，导致 `ego_vehicle.py` 更新观察者位姿不会反映到主视口。
-- **解决方案**：启动 `carla_bridge/main.py` 时附带 `--game-mode CARLA`（或在 `town` 后传 `Town01?GAME=CARLA`），通过 `load_world("Town01?GAME=CARLA")` 切换至纯 `CarlaGameMode` 即可恢复第三人称追尾视角。
+- **解决方案**：
+  1. **推荐（保留默认无人机空地协同模式）**：在 `AirSim/settings.json` 中使用 `SimMode: "Multirotor"`，启动 `carla_bridge/main.py` 时不传 `--game-mode CARLA`，改为附加 **`--drone-follow`**（默认在自车后方 `10 m`、上方 `10 m` 处实时跟随）。仿真桥会自动连接 AirSim `:41451` 端口驱动 `airsim.drone` 跟踪 Apollo 自车，从而让 OpenHUTB 默认无人机 3D 视口与机载俯视相机同步跟随车辆移动；
+  2. **备选（纯 CARLA 追尾模式）**：若不需要无人机，可在启动 `carla_bridge/main.py` 时附带 `--game-mode CARLA`（或在 `town` 后传 `Town01?GAME=CARLA`），通过 `load_world("...?GAME=CARLA")` 切换至纯 `CarlaGameMode` 恢复第三人称追尾视角。
 
 ### 20. Dreamview 长期停留在 `Please send car initial position and map data.`，左侧菜单置灰
 - **现象 / 日志**：即使 `cyber_channel` 已确认持续输出 `/apollo/localization/pose` 与 `/apollo/canbus/chassis`，新打开或强制刷新 Dreamview 后仍只显示大 Logo 与 `Please send car initial position and map data.`，`Layer Menu` 与 `Route Editing` 不可点。
