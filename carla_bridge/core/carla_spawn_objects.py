@@ -80,7 +80,7 @@ class CarlaSpawnObjects:
             elif actor_type == "vehicle" or actor_type == "walker":
                 vehicles.append(actor)
             else:
-                self.log.warn(
+                self.log.warning(
                     "Object with type {} is not a vehicle, a walker or a sensor, ignoring".format(actor["type"]))
 
         self.setup_sensors(global_sensors)

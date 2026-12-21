@@ -5,6 +5,7 @@ import math
 import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import msgpack
 
@@ -32,15 +33,20 @@ class AirSimRpcClient:
         self.host = str(host)
         self.port = int(port)
         self.timeout = float(timeout)
+        self._use_kinematics = True
         self._msgid = 0
         self._lock = threading.Lock()
-        self._sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+        self._sock = socket.create_connection(
+            (self.host, self.port), timeout=self.timeout
+        )
         self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._unpacker = msgpack.Unpacker(raw=False, strict_map_key=False)
 
     def call(self, method, *args):
         """Invoke a synchronous MsgPack-RPC method [0, msgid, method, params]."""
         with self._lock:
+            if self._sock is None:
+                raise ConnectionError("AirSim RPC client closed")
             self._msgid = (self._msgid + 1) & 0x7FFFFFFF
             msgid = self._msgid
             payload = msgpack.packb([0, msgid, method, list(args)], use_bin_type=True)
@@ -75,7 +81,38 @@ class AirSimRpcClient:
         return self.call("simGetVehiclePose", str(vehicle_name))
 
     def set_vehicle_pose(self, pose_dict, ignore_collision=True, vehicle_name=""):
-        self.call("simSetVehiclePose", pose_dict, bool(ignore_collision), str(vehicle_name))
+        # A pose-only teleport preserves falling velocity on SimpleFlight.
+        # Reset the twist as well, including when restoring the original pose.
+        if self._use_kinematics:
+            zero = {"x_val": 0.0, "y_val": 0.0, "z_val": 0.0}
+            state = dict(
+                pose_dict,
+                linear_velocity=zero,
+                angular_velocity=zero,
+                linear_acceleration=zero,
+                angular_acceleration=zero,
+            )
+            try:
+                return self.call(
+                    "simSetKinematics", state, bool(ignore_collision), str(vehicle_name)
+                )
+            except RuntimeError as exc:
+                if (
+                    "not found" not in str(exc).lower()
+                    and "no func" not in str(exc).lower()
+                ):
+                    raise
+                self._use_kinematics = False
+        self.call(
+            "simSetVehiclePose", pose_dict, bool(ignore_collision), str(vehicle_name)
+        )
+
+    def hold_altitude(self, z, yaw_deg, vehicle_name=""):
+        """Engage SimpleFlight even when the initial horizontal error is zero."""
+        yaw_mode = {"is_rate": False, "yaw_or_rate": float(yaw_deg)}
+        return self.call(
+            "moveByVelocityZ", 0.0, 0.0, float(z), 0.25, 0, yaw_mode, str(vehicle_name)
+        )
 
     def move_to_position(
         self,
@@ -128,8 +165,8 @@ class AirSimDroneFollower:
         height_m=10.0,
         pitch_deg=0.0,
         flight_speed=15.0,
-        flight_interval=5,
-        timeout=5.0,
+        flight_interval=1,
+        timeout=None,
     ):
         self.world = world
         self.log = log
@@ -143,28 +180,48 @@ class AirSimDroneFollower:
         self.height_m = float(height_m)
         self.pitch_deg = float(pitch_deg)
         self.flight_speed = float(flight_speed)
-        self.flight_interval = max(1, int(flight_interval))
-        self.timeout = float(timeout)
+        self.flight_interval = int(flight_interval)
+        # Movement RPCs run off-thread. Keep the synchronous pose timeout short.
+        self.timeout = (
+            float(timeout)
+            if timeout is not None
+            else (2.0 if self.mode == "flight" else 0.5)
+        )
+        if not 1 <= self.port <= 65535:
+            raise ValueError("AirSim port must be between 1 and 65535")
+        if not all(
+            math.isfinite(v)
+            for v in (
+                self.back_m,
+                self.height_m,
+                self.pitch_deg,
+                self.flight_speed,
+                self.timeout,
+            )
+        ):
+            raise ValueError("Drone parameters must be finite")
+        if self.height_m <= 0 or self.back_m < 0 or self.timeout <= 0:
+            raise ValueError(
+                "Drone height and timeout must be positive and back distance nonnegative"
+            )
+        if self.flight_interval < 1 or self.flight_speed <= 0:
+            raise ValueError("Flight interval and speed must be positive")
 
         self._client = None
         self._drone_actor = None
         self._offset = None
         self._initial_pose = None
-        self._connected = False
         self._closed = False
-        self._last_connect_attempt = 0.0
-        self._last_warn_time = 0.0
+        self._last_connect_attempt = -math.inf
+        self._last_warn_time = -math.inf
         self._update_count = 0
 
-        # Background single-slot worker for non-blocking flight-mode commands
-        self._flight_lock = threading.Lock()
-        self._flight_event = threading.Event()
-        self._flight_target = None
-        self._flight_thread = None
+        self._executor = None
+        self._flight = None
 
     @property
     def is_connected(self):
-        return self._connected
+        return self._client is not None
 
     @property
     def drone_actor(self):
@@ -211,147 +268,173 @@ class AirSimDroneFollower:
         return tx, ty, tz, self.pitch_deg, 0.0, yaw_deg
 
     def _find_drone_actor(self):
-        for actor in self.world.get_actors():
-            tid = actor.type_id.lower()
-            if "drone" in tid or "airsim" in tid:
-                return actor
-        return None
+        drones = [a for a in self.world.get_actors() if a.type_id == "airsim.drone"]
+        if len(drones) != 1:
+            self._warn_throttled(
+                f"Expected one airsim.drone actor, found {len(drones)}. "
+                "Check OpenHUTB Multirotor settings."
+            )
+            return None
+        return drones[0]
 
     def connect_and_calibrate(self):
-        """Connect to AirSim RPC, locate airsim.drone actor, and calibrate NED offset."""
-        if self._closed:
-            return False
-        drone_actor = self._find_drone_actor()
-        if drone_actor is None:
-            self._warn_throttled(
-                "No airsim.drone actor found in CARLA world; ensure OpenHUTB SimMode is Multirotor."
-            )
-            return False
-
+        """Calibrate once per drone. A reconnect must not change its home pose."""
+        if self._closed or self.is_connected:
+            return self.is_connected
+        self._last_connect_attempt = time.monotonic()
         client = None
+        control_requested = False
         try:
+            drone = self._find_drone_actor()
+            if drone is None:
+                return False
             client = AirSimRpcClient(self.host, self.port, timeout=self.timeout)
             if not client.ping():
                 raise RuntimeError("AirSim ping returned False")
-            initial_pose = client.get_vehicle_pose(self.vehicle_name)
+            if self._drone_actor is None or self._drone_actor.id != drone.id:
+                pose = client.get_vehicle_pose(self.vehicle_name)
+                offset = self.calibrate_offset(
+                    drone.get_transform().location, pose["position"]
+                )
+            else:
+                pose, offset = self._initial_pose, self._offset
             if self.mode == "flight":
+                control_requested = True
                 client.enable_api_control(True, self.vehicle_name)
-                client.arm_disarm(True, self.vehicle_name)
-            drone_loc = drone_actor.get_transform().location
-            offset = self.calibrate_offset(drone_loc, initial_pose["position"])
+                if not client.arm_disarm(True, self.vehicle_name):
+                    raise RuntimeError("AirSim refused to arm the drone")
+                if self._executor is None:
+                    self._executor = ThreadPoolExecutor(max_workers=1)
         except Exception as exc:  # pylint: disable=W0718
             if client is not None:
+                if control_requested:
+                    self._release_control(client)
                 client.close()
-            self._warn_throttled(f"AirSim drone connection failed ({self.host}:{self.port}): {exc}")
+            self._warn_throttled(
+                f"AirSim drone connection failed ({self.host}:{self.port}): {exc}"
+            )
             return False
 
-        self._client = client
-        self._drone_actor = drone_actor
-        self._initial_pose = initial_pose
+        self._initial_pose = pose
         self._offset = offset
-        self._connected = True
+        self._drone_actor = drone
+        self._client = client
         self._update_count = 0
-
-        if self.mode == "flight" and self._flight_thread is None:
-            self._flight_thread = threading.Thread(
-                target=self._flight_worker, daemon=True
-            )
-            self._flight_thread.start()
-
         if self.log:
+            ox, oy, oz = self._offset
             self.log.info(
                 f"AirSim drone follower connected ({self.host}:{self.port}, "
-                f"actor={drone_actor.id} {drone_actor.type_id}, mode={self.mode}, "
+                f"actor={drone.id} {drone.type_id}, mode={self.mode}, "
                 f"back={self.back_m}m, height={self.height_m}m, "
-                f"offset=({offset[0]:.2f}, {offset[1]:.2f}, {offset[2]:.2f}))"
+                f"offset=({ox:.2f}, {oy:.2f}, {oz:.2f}))"
             )
         return True
 
-    def _flight_worker(self):
-        while not self._closed:
-            self._flight_event.wait(timeout=0.5)
-            if self._closed:
-                break
-            self._flight_event.clear()
-            with self._flight_lock:
-                target = self._flight_target
-                self._flight_target = None
-            if target is None or self._client is None:
-                continue
-            nx, ny, nz, yaw_deg = target
-            try:
-                self._client.move_to_position(
-                    nx,
-                    ny,
-                    nz,
-                    self.flight_speed,
-                    timeout_sec=1.0,
-                    drivetrain=0,
-                    yaw_deg=yaw_deg,
-                    vehicle_name=self.vehicle_name,
-                )
-            except Exception as exc:  # pylint: disable=W0718
-                self._warn_throttled(f"AirSim flight moveToPosition failed: {exc}")
+    def _disconnect(self):
+        if self._client is not None:
+            self._client.close()
+            self._client = None
+        self._flight = None
+
+    def _start_flight_command(self, tx, ty, nx, ny, nz, yaw):
+        # The first teleport takes effect on the next CARLA tick. A zero-length
+        # moveToPosition can finish without spinning up the rotors.
+        loc = self._drone_actor.get_transform().location
+        distance = math.hypot(tx - loc.x, ty - loc.y)
+        if not self._update_count or distance < 0.35:
+            return self._executor.submit(
+                self._client.hold_altitude, nz, yaw, self.vehicle_name
+            )
+
+        # Taper speed near the target to avoid overshooting a slow or stopped car.
+        speed = min(self.flight_speed, 1.5 * distance)
+        return self._executor.submit(
+            self._client.move_to_position,
+            nx,
+            ny,
+            nz,
+            speed,
+            timeout_sec=0.25,
+            yaw_deg=yaw,
+            vehicle_name=self.vehicle_name,
+        )
 
     def update(self, ego_transform, frame_id=None):  # pylint: disable=W0613
-        """Update the AirSim drone pose to track the ego vehicle."""
+        """Track ego on each tick, with at most one in-flight movement RPC."""
         if self._closed:
             return False
-        if not self._connected:
-            now = time.monotonic()
-            if now - self._last_connect_attempt < 2.0:
+        if not self.is_connected:
+            if time.monotonic() - self._last_connect_attempt < 2.0:
                 return False
-            self._last_connect_attempt = now
             if not self.connect_and_calibrate():
                 return False
 
-        tx, ty, tz, pitch_deg, roll_deg, yaw_deg = self.compute_target_carla_pose(ego_transform)
-        nx, ny, nz = self.carla_to_ned(tx, ty, tz, self._offset)
-
         try:
+            if self._flight is not None:
+                if not self._flight.done():
+                    self._update_count += 1
+                    return True
+                # Surface transport failures on the tick thread before reusing
+                # the connection. False is normal when a short command expires
+                # before the moving target is reached.
+                self._flight.result()
+                self._flight = None
+            if not self._drone_actor.is_alive:
+                raise RuntimeError("AirSim drone actor disappeared")
+
+            tx, ty, tz, pitch, roll, yaw = self.compute_target_carla_pose(ego_transform)
+            nx, ny, nz = self.carla_to_ned(tx, ty, tz, self._offset)
             if self.mode == "pose" or self._update_count == 0:
-                pose_dict = {
+                pose = {
                     "position": {"x_val": nx, "y_val": ny, "z_val": nz},
                     "orientation": euler_to_quaternion(
-                        math.radians(pitch_deg),
-                        math.radians(roll_deg),
-                        math.radians(yaw_deg),
+                        math.radians(pitch), math.radians(roll), math.radians(yaw)
                     ),
                 }
-                self._client.set_vehicle_pose(
-                    pose_dict, ignore_collision=True, vehicle_name=self.vehicle_name
-                )
-            elif self._update_count % self.flight_interval == 0:
-                with self._flight_lock:
-                    self._flight_target = (nx, ny, nz, yaw_deg)
-                self._flight_event.set()
+                self._client.set_vehicle_pose(pose, vehicle_name=self.vehicle_name)
+            if self.mode == "flight" and self._update_count % self.flight_interval == 0:
+                self._flight = self._start_flight_command(tx, ty, nx, ny, nz, yaw)
             self._update_count += 1
             return True
         except Exception as exc:  # pylint: disable=W0718
             self._warn_throttled(f"AirSim drone update error, will reconnect: {exc}")
-            self._connected = False
-            if self._client is not None:
-                self._client.close()
-                self._client = None
+            self._disconnect()
             return False
 
-    def close(self):
-        """Release AirSim control best-effort and close RPC socket."""
-        self._closed = True
-        self._flight_event.set()
-        if self._flight_thread is not None and self._flight_thread.is_alive():
-            self._flight_thread.join(timeout=1.5)
-        if self._client is not None:
+    def _release_control(self, client):
+        for action in (client.arm_disarm, client.enable_api_control):
             try:
-                if self.mode == "flight":
-                    self._client.arm_disarm(False, self.vehicle_name)
-                    self._client.enable_api_control(False, self.vehicle_name)
-                if self._initial_pose is not None:
-                    self._client.set_vehicle_pose(
-                        self._initial_pose, ignore_collision=True, vehicle_name=self.vehicle_name
-                    )
-            except Exception:  # pylint: disable=W0718
-                pass
-            self._client.close()
-            self._client = None
-        self._connected = False
+                action(False, self.vehicle_name)
+            except Exception as exc:  # pylint: disable=W0718
+                if self.log:
+                    self.log.warning(f"AirSim control release failed: {exc}")
+
+    def close(self):
+        """Stop sending commands and restore the original simulated drone."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._executor is not None:
+            self._executor.shutdown(wait=True)
+            # The last RPC may have failed after the final tick. Use a new
+            # connection for disarming and restoring the saved pose in that case.
+            if self._flight is not None and self._flight.exception() is not None:
+                self._disconnect()
+        try:
+            if self._drone_actor is None or not self._drone_actor.is_alive:
+                return
+            # A transport failure may have occurred just before shutdown.
+            if self._client is None:
+                self._client = AirSimRpcClient(
+                    self.host, self.port, timeout=self.timeout
+                )
+            if self.mode == "flight":
+                self._release_control(self._client)
+            self._client.set_vehicle_pose(
+                self._initial_pose, vehicle_name=self.vehicle_name
+            )
+        except Exception as exc:  # pylint: disable=W0718
+            if self.log:
+                self.log.warning(f"Could not restore initial AirSim pose: {exc}")
+        finally:
+            self._disconnect()

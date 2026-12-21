@@ -27,3 +27,13 @@ landmark {
     }
   }
 }
+
+landmark {
+  name: "Town10 South Bend"
+  waypoint {
+    pose {
+      x: -85.58
+      y: -125.92
+    }
+  }
+}

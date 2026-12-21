@@ -9,6 +9,7 @@ import re
 import signal
 import sys
 import threading
+import time
 from threading import Event, Thread
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +24,6 @@ from cyber.proto.clock_pb2 import Clock
 from carla_bridge.actor.ego_vehicle import EgoVehicle
 from carla_bridge.core.actor_factory import ActorFactory
 from carla_bridge.core.carla_spawn_objects import CarlaSpawnObjects
-from carla_bridge.core.drone_follower import AirSimDroneFollower
 from carla_bridge.core.node import CyberNode
 from carla_bridge.utils.logurus import init_log
 
@@ -47,12 +47,12 @@ class CarlaCyberBridge(CyberNode):
         self.sync_mode = None
         self.carla_settings = None
         self.shutdown = Event()
+        self._worker_error = None
         self.carla_world = None
         self.carla_parameters = None
         self.objects_definition_file = None
         self.drone_config = drone_config
         self.drone_follower = None
-        self._ego_vehicle_actor = None
         self.log = None
 
     def stop_node(self):
@@ -70,6 +70,15 @@ class CarlaCyberBridge(CyberNode):
 
         self.synchronous_mode_update_thread = None
         self.shutdown.clear()
+
+        if self.drone_config:
+            # Validate before enabling synchronous ticks. Native Apollo / CARLA
+            # installations without a drone do not require msgpack.
+            from carla_bridge.core.drone_follower import AirSimDroneFollower
+
+            self.drone_follower = AirSimDroneFollower(
+                carla_world, log=self.log, **self.drone_config
+            )
 
         self.carla_settings = carla_world.get_settings()
         if not self.carla_parameters["passive"]:
@@ -94,20 +103,6 @@ class CarlaCyberBridge(CyberNode):
 
         # actor factory
         self.actor_factory = ActorFactory(self, carla_world, self.log, self.sync_mode)
-        if self.drone_config:
-            self.drone_follower = AirSimDroneFollower(
-                carla_world,
-                log=self.log,
-                host=self.drone_config["host"],
-                port=self.drone_config["port"],
-                vehicle_name=self.drone_config["vehicle_name"],
-                mode=self.drone_config["mode"],
-                back_m=self.drone_config["back_m"],
-                height_m=self.drone_config["height_m"],
-                pitch_deg=self.drone_config["pitch_deg"],
-                flight_speed=self.drone_config["flight_speed"],
-                flight_interval=self.drone_config["flight_interval"],
-            )
 
         # Communication topics
         self.clock_writer = self.new_writer("/clock", Clock, 10)
@@ -126,14 +121,26 @@ class CarlaCyberBridge(CyberNode):
         self.carla_spawn_objects_thread.daemon = True
         self.carla_spawn_objects_thread.start()
         self.spin()
+        if self._worker_error is not None:
+            raise RuntimeError(f"Bridge worker failed: {self._worker_error}") from self._worker_error
+
+    def _handle_worker_error(self, exc):
+        # Unblock spin() if simulation ticks or object creation have stopped.
+        if not self.shutdown.is_set():
+            self._worker_error = exc
+            self.shutdown.set()
+            self.stop_node()
 
     def carla_spawn_objects(self):
-        self.spawn_objects_node = CarlaSpawnObjects(
-            self, objects_definition_file=self.objects_definition_file
-        )
-        self.spawn_objects_node.spawn_objects()
-        if self.ok() and not self.shutdown.is_set():
-            self.spawn_objects_node.bridge_node.spin()
+        try:
+            self.spawn_objects_node = CarlaSpawnObjects(
+                self, objects_definition_file=self.objects_definition_file
+            )
+            self.spawn_objects_node.spawn_objects()
+            if self.ok() and not self.shutdown.is_set():
+                self.spawn_objects_node.bridge_node.spin()
+        except Exception as exc:  # pylint: disable=W0718
+            self._handle_worker_error(exc)
 
     def spawn_object(self, req):
         if not self.shutdown.is_set():
@@ -154,19 +161,22 @@ class CarlaCyberBridge(CyberNode):
         """
         execution loop for synchronous mode
         """
+        # AirSim physics and Apollo control advance in wall time. With a
+        # fast renderer an unpaced CARLA loop can run several ticks ahead.
+        step = self.carla_settings.fixed_delta_seconds if self.drone_follower else None
         while not self.shutdown.is_set():
             try:
+                started = time.monotonic()
                 frame = self.carla_world.tick()
                 world_snapshot = self.carla_world.get_snapshot()
                 self.update_clock(world_snapshot.timestamp)
                 self._update(frame, world_snapshot.timestamp.elapsed_seconds)
                 self.actor_factory.update_available_objects()
-            except RuntimeError as exc:
-                if self.shutdown.is_set():
-                    break
-                if self.log:
-                    self.log.error(f"Synchronous update error: {exc}")
-                raise
+                if step:
+                    self.shutdown.wait(max(0.0, step - (time.monotonic() - started)))
+            except Exception as exc:  # pylint: disable=W0718
+                self._handle_worker_error(exc)
+                break
 
     def _update(self, frame_id, timestamp):
         """
@@ -177,25 +187,28 @@ class CarlaCyberBridge(CyberNode):
         self._update_drone_follower(frame_id)
 
     def _get_ego_carla_actor(self):
-        if self._ego_vehicle_actor is not None:
-            return self._ego_vehicle_actor
-        if self.actor_factory is None:
-            return None
-        with self.actor_factory.lock:
-            for actor in self.actor_factory.actors.values():
-                if isinstance(actor, EgoVehicle):
-                    self._ego_vehicle_actor = actor.carla_actor
-                    return self._ego_vehicle_actor
+        # The ego vehicle can be destroyed and respawned with a different ID.
+        if self.actor_factory is not None:
+            with self.actor_factory.lock:
+                for actor in self.actor_factory.actors.values():
+                    if isinstance(actor, EgoVehicle) and actor.carla_actor.is_alive:
+                        return actor.carla_actor
         return None
 
     def _update_drone_follower(self, frame_id):
         if self.drone_follower is None:
             return
-        ego_actor = self._get_ego_carla_actor()
-        if ego_actor is None:
-            return
         try:
-            self.drone_follower.update(ego_actor.get_transform(), frame_id)
+            ego_actor = self._get_ego_carla_actor()
+            if ego_actor is not None:
+                pose = ego_actor.get_transform()
+                step = self.carla_settings.fixed_delta_seconds
+                if step and self.drone_follower.mode == "pose":
+                    # AirSim applies the command on the next simulation frame.
+                    # Lead the local transform copy by one fixed time step.
+                    pose.location += ego_actor.get_velocity() * step
+                    pose.rotation.yaw += ego_actor.get_angular_velocity().z * step
+                self.drone_follower.update(pose, frame_id)
         except Exception as exc:  # pylint: disable=W0718
             if self.log:
                 self.log.warning(f"Drone follower update skipped: {exc}")
@@ -216,7 +229,7 @@ class CarlaCyberBridge(CyberNode):
                 Clock(clock=int(self.timestamp["secs"]))
             )
 
-    def destroy(self):
+    def destroy(self, world_available=True):
         """
         Function to destroy this object.
 
@@ -241,7 +254,7 @@ class CarlaCyberBridge(CyberNode):
             self.log.info("Object update finished.")
         if self.drone_follower is not None:
             self.drone_follower.close()
-        if self.actor_factory is not None:
+        if self.actor_factory is not None and world_available:
             for uid in list(self._registered_actors or []):
                 try:
                     self.actor_factory.destroy_actor(uid)
@@ -298,7 +311,7 @@ def _parse_args():
         "--drone-mode",
         choices=["pose", "flight"],
         default=None,
-        help="Drone tracking backend: pose (simSetVehiclePose) or flight (moveToPosition)",
+        help="Drone tracking backend: pose (kinematic tracking) or flight (SimpleFlight control)",
     )
     parser.add_argument("--drone-back", type=float, default=None, help="Distance (m) behind ego vehicle")
     parser.add_argument("--drone-height", type=float, default=None, help="Height (m) above ego vehicle")
@@ -317,6 +330,17 @@ def _normalize_town_with_game_mode(town, game_mode):
         if mode:
             return f"{town}?GAME={mode}"
     return town
+
+
+def _resolve_town(args, carla_parameters):
+    town = carla_parameters.get("town")
+    drone = carla_parameters.get("drone_follow") or {}
+    if args.town is not None:
+        town = args.town
+    elif args.drone_follow or drone.get("enabled"):
+        town = drone.get("town") or town
+    mode = args.game_mode if args.game_mode is not None else carla_parameters.get("game_mode")
+    return _normalize_town_with_game_mode(town, mode)
 
 
 def _resolve_relay_config(args, carla_parameters):
@@ -343,9 +367,13 @@ def _resolve_drone_config(args, carla_parameters):
     enabled = bool(args.drone_follow or cfg.get("enabled", False))
     if not enabled:
         return None
+    if carla_parameters.get("passive") or not carla_parameters.get("synchronous_mode", True):
+        raise ValueError("Drone following requires active synchronous mode")
+    if re.search(r"\?game=carla(?:\?|$)", carla_parameters.get("town") or "", re.I):
+        raise ValueError("Remove --game-mode CARLA to use --drone-follow with Multirotor")
     return {
         "host": args.airsim_host or cfg.get("host") or "127.0.0.1",
-        "port": int(args.airsim_port or cfg.get("port", 41451)),
+        "port": int(args.airsim_port if args.airsim_port is not None else cfg.get("port", 41451)),
         "vehicle_name": (
             args.airsim_vehicle if args.airsim_vehicle is not None else cfg.get("vehicle_name", "")
         ),
@@ -358,7 +386,7 @@ def _resolve_drone_config(args, carla_parameters):
             args.drone_pitch if args.drone_pitch is not None else cfg.get("pitch_deg", 0.0)
         ),
         "flight_speed": float(cfg.get("flight_speed", 15.0)),
-        "flight_interval": int(cfg.get("flight_interval", 5)),
+        "flight_interval": int(cfg.get("flight_interval", 1)),
     }
 
 
@@ -366,13 +394,13 @@ def _map_name_matches(current_map, target_map_name):
     """Compare current CARLA/OpenHUTB map path against target map name."""
     if not current_map or not target_map_name:
         return False
-    cur_norm = current_map.strip().lower()
-    tgt_norm = target_map_name.strip().lower()
-    if cur_norm == tgt_norm or cur_norm.endswith("/" + tgt_norm):
-        return True
-    cur_short = cur_norm.rsplit("/", 1)[-1]
-    tgt_short = tgt_norm.rsplit("/", 1)[-1]
-    return cur_short == tgt_short
+    cur_norm = current_map.split("?", 1)[0].strip().lower()
+    tgt_norm = target_map_name.split("?", 1)[0].strip().lower()
+    if not cur_norm or not tgt_norm:
+        return False
+    if "/" in cur_norm and "/" in tgt_norm:
+        return cur_norm.lstrip("/") == tgt_norm.lstrip("/")
+    return cur_norm.rsplit("/", 1)[-1] == tgt_norm.rsplit("/", 1)[-1]
 
 
 def main():
@@ -390,13 +418,13 @@ def main():
         carla_parameters["host"] = args.host
     if args.port is not None:
         carla_parameters["port"] = args.port
-    if args.town is not None:
-        carla_parameters["town"] = args.town
-    game_mode = args.game_mode if args.game_mode is not None else carla_parameters.get("game_mode")
-    carla_parameters["town"] = _normalize_town_with_game_mode(carla_parameters.get("town"), game_mode)
+    carla_parameters["town"] = _resolve_town(args, carla_parameters)
 
     relay_host, relay_port = _resolve_relay_config(args, carla_parameters)
-    drone_config = _resolve_drone_config(args, carla_parameters)
+    try:
+        drone_config = _resolve_drone_config(args, carla_parameters)
+    except ValueError as exc:
+        raise SystemExit(f"Invalid drone configuration: {exc}") from exc
 
     carla_client = None
     carla_world = None
@@ -457,24 +485,31 @@ def main():
             objects_definition_file=args.objects_file,
         )
 
-    except (IOError, RuntimeError) as e:
-        log.error(f"Error: {e}")
-    except KeyboardInterrupt as e:
-        log.error(f"Error: {e}")
-    except Exception as e:  # pylint: disable=W0718
-        log.error(e)
+    except KeyboardInterrupt:
+        pass
+    except Exception as exc:  # pylint: disable=W0718
+        log.error(f"Bridge failed: {exc}")
+        raise SystemExit(1) from exc
     finally:
         if carla_bridge is not None:
             if carla_bridge.shutdown:
                 carla_bridge.shutdown.set()
             carla_bridge.stop_node()
         log.warning("Shutting down.")
+        world_available = carla_world is not None
+        if carla_client is not None:
+            carla_client.set_timeout(3.0)
+            if world_available and carla_bridge._worker_error is not None:
+                # Avoid a separate RPC timeout per sensor after the simulator exits.
+                try:
+                    carla_client.get_server_version()
+                except RuntimeError:
+                    world_available = False
+                    log.warning("Simulator offline, skipping remote actor cleanup.")
         if carla_bridge is not None:
-            carla_bridge.destroy()
-        if carla_world is not None:
+            carla_bridge.destroy(world_available=world_available)
+        if world_available and carla_bridge.carla_settings is not None and not carla_parameters["passive"]:
             try:
-                if carla_client is not None:
-                    carla_client.set_timeout(3.0)
                 settings = carla_world.get_settings()
                 settings.synchronous_mode = False
                 settings.fixed_delta_seconds = None

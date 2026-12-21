@@ -142,7 +142,7 @@
 ### 18. 启动 OpenHUTB `CarlaUE4.sh` 缺少 `libc++.so.1` / `libc++abi.so.1`，或卡在 `"Choose Vehicle"` 弹窗无 RPC 响应
 - **现象 / 日志**：Ubuntu 22.04 直接启动 `CarlaUE4.sh` 报找不到 `libomp.so.5`、`libc++.so.1`、`libc++abi.so.1` 或 `libunwind.so.1`；启动后端口 `2000` 虽处于监听状态，但桌面弹出 `"Choose Vehicle"` 对话框并导致 `carla.Client` 连接超时（部分系统若默认 `$HOME/Documents` 权限受限也会导致设置无法读取）。
 - **根本原因**：OpenHUTB 二进制依赖 LLVM-14 C++ 运行库；此外 OpenHUTB 默认未指定 AirSim `SimMode` 时会在主线程阻塞等待用户弹窗选择载体类型。
-- **解决方案**：安装或无 `sudo` 解包 `libomp5-14`、`libc++1-14`、`libc++abi1-14`、`libunwind-14` 并加入 `LD_LIBRARY_PATH`；在 `$HOME/Documents/AirSim/settings.json`（或通过独立 `HOME=<WORKDIR>/airsim_home`）写入 `"SettingsVersion": 1.2` 与 `"SimMode": "Car"` 自动跳过弹窗。
+- **解决方案**：安装或无 `sudo` 解包 `libomp5-14`、`libc++1-14`、`libc++abi1-14`、`libunwind-14` 并加入 `LD_LIBRARY_PATH`；在 `$HOME/Documents/AirSim/settings.json`（或通过独立 `HOME=<WORKDIR>/airsim_home`）写入 `"SettingsVersion": 1.2` 与 `"SimMode": "Multirotor"` 自动跳过弹窗。仅在使用纯车辆模式时选择 `"SimMode": "Car"`。
 
 ### 19. OpenHUTB 3D 窗口画面始终卡在半空中的静止载体，不随 Apollo 自车移动
 - **现象 / 日志**：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆静止载体（如黑色 `PhysXCar` 或原地悬停无人机）的视角。
@@ -150,6 +150,8 @@
 - **解决方案**：
   1. **推荐（保留默认无人机空地协同模式）**：在 `AirSim/settings.json` 中使用 `SimMode: "Multirotor"`，启动 `carla_bridge/main.py` 时不传 `--game-mode CARLA`，改为附加 **`--drone-follow`**（默认在自车后方 `10 m`、上方 `10 m` 处实时跟随）。仿真桥会自动连接 AirSim `:41451` 端口驱动 `airsim.drone` 跟踪 Apollo 自车，从而让 OpenHUTB 默认无人机 3D 视口与机载俯视相机同步跟随车辆移动；
   2. **备选（纯 CARLA 追尾模式）**：若不需要无人机，可在启动 `carla_bridge/main.py` 时附带 `--game-mode CARLA`（或在 `town` 后传 `Town01?GAME=CARLA`），通过 `load_world("...?GAME=CARLA")` 切换至纯 `CarlaGameMode` 恢复第三人称追尾视角。
+
+若仍不跟随，检查 `carla.synchronous_mode: True` 和 `carla.passive: False`，以及 AirSim 主机和端口（默认 `127.0.0.1:41451`）。确保场景内只有一个 `airsim.drone`，并检查日志是否出现 `AirSim drone follower connected`。详见 [固定起点和跟随模式说明](OpenHUTB_Apollo8.md)。
 
 ### 20. Dreamview 长期停留在 `Please send car initial position and map data.`，左侧菜单置灰
 - **现象 / 日志**：即使 `cyber_channel` 已确认持续输出 `/apollo/localization/pose` 与 `/apollo/canbus/chassis`，新打开或强制刷新 Dreamview 后仍只显示大 Logo 与 `Please send car initial position and map data.`，`Layer Menu` 与 `Route Editing` 不可点。

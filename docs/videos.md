@@ -61,7 +61,11 @@
 
 ### 2.3 OpenHUTB 默认 `Town10HD` + 默认无人机模式（`Multirotor`）空地协同实测
 
-保留 OpenHUTB 默认 `Town10HD` 场景与默认 AirSim 多旋翼无人机模式（`SimMode: "Multirotor"`，无需 `--game-mode CARLA`），通过 `--drone-follow` 驱动 `airsim.drone` 实时跟踪 Apollo `v8.0.0` 自车：
+保留 OpenHUTB 默认 `Town10HD` 场景与 AirSim 多旋翼模式（`SimMode: "Multirotor"`），通过 `--drone-follow` 驱动 `airsim.drone` 实时跟踪 Apollo `v8.0.0` 自车。下图来自固定起点的弯道复测，左侧是机载相机，右侧是 Apollo 前视相机及控制指令。详见[复现步骤和两种跟随模式的实测结果](OpenHUTB_Apollo8.md)。
+
+![Town10HD 固定起点转弯跟拍实测](images/ubuntu_openhutb_town10_drone_turn.jpg)
+
+以下截图及表格记录早期版本的主视口、机载相机和四画面测试。
 
 ![OpenHUTB Town10HD 默认无人机跟踪 3D 视角](images/ubuntu_openhutb_town10_drone_view.jpg)
 

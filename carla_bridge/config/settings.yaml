@@ -17,6 +17,7 @@ carla:
     port: 20005
   drone_follow:
     enabled: False
+    town: 'Town10HD'  # --town takes precedence when following
     host: '127.0.0.1'
     port: 41451
     vehicle_name: ''
@@ -25,4 +26,4 @@ carla:
     height_m: 10.0
     pitch_deg: 0.0
     flight_speed: 15.0
-    flight_interval: 5
+    flight_interval: 1  # minimum ticks between non-blocking flight commands
