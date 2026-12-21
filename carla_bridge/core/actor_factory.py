@@ -139,7 +139,7 @@ class ActorFactory(object):
                 try:
                     self.actors[actor_id].update(frame_id, timestamp)
                 except RuntimeError as e:
-                    self.log.warn("Update actor {}({}) failed: {}".format(
+                    self.log.warning("Update actor {}({}) failed: {}".format(
                         self.actors[actor_id].__class__.__name__, actor_id, e))
                     continue
 

@@ -59,6 +59,28 @@
 | **62.36 秒长时压测** | 累计行驶 `134.34 m`（净位移 `115.37 m`），最高车速 `13.55 m/s`，定位 & LiDAR `13.01 Hz`（`811` 帧），前视相机 `3.24 Hz`（`202` 帧），零 `Xid 31` |
 | **72.0 秒四画面闭环** | 由 `(339.296, -183.888)` 出发经 90° 左转驶向 `Town01 North Road`，累计路径 `153.75 m`（净位移 `133.37 m`），最高车速 `12.21 m/s`，规划最高 `201` 点 |
 
+### 2.3 OpenHUTB 默认 `Town10HD` + 默认无人机模式（`Multirotor`）空地协同实测
+
+保留 OpenHUTB 默认 `Town10HD` 场景与 AirSim 多旋翼模式（`SimMode: "Multirotor"`），通过 `--drone-follow` 驱动 `airsim.drone` 实时跟踪 Apollo `v8.0.0` 自车。下图来自固定起点的弯道复测，左侧是机载相机，右侧是 Apollo 前视相机及控制指令。详见[复现步骤和两种跟随模式的实测结果](OpenHUTB_Apollo8.md)。
+
+![Town10HD 固定起点转弯跟拍实测](images/ubuntu_openhutb_town10_drone_turn.jpg)
+
+以下截图及表格记录早期版本的主视口、机载相机和四画面测试。
+
+![OpenHUTB Town10HD 默认无人机跟踪 3D 视角](images/ubuntu_openhutb_town10_drone_view.jpg)
+
+无人机机载俯视相机（AirSim Camera `0`，俯仰 `-30°`）实时视角与四画面空地协同闭环关键帧（OpenHUTB 3D 视口 + 无人机俯视相机 + Dreamview `Carla Town10hd` + 前视相机遥测）：
+
+![OpenHUTB Town10HD 无人机机载俯视相机画面](images/ubuntu_openhutb_town10_drone_fpv.jpg)
+
+![Apollo v8.0.0 与 OpenHUTB Town10HD 空地协同四画面关键帧](images/ubuntu_openhutb_town10_drone_4panel.jpg)
+
+| 验收项目 | `Town10HD` + 默认无人机模式实测关键指标 |
+| :--- | :--- |
+| **无路由待命零蠕动（Gate A）** | 位移 `0.0000 m`，车速 `0.0000 m/s`，`brake = 50.0%`，无人机水平跟踪误差 `0.0000 m` |
+| **64.43 秒 `Town10HD` 长时闭环** | 累计行驶 `111.82 m`（净位移 `78.18 m`），最高车速 `15.998 m/s`，`planning_ready_count = 371/413`（最高 `216` 点）；无人机同步飞行 `115.9 m`，水平平均跟踪误差 **`0.286 m`**（最大 `0.802 m`），零 `Xid 31` |
+| **68.0 秒四画面空地协同录制** | 同步采集 OpenHUTB 3D（`498` 帧）+ 无人机俯视相机（`46` 帧）+ Dreamview（`102` 帧）+ 前视相机遥测，无人机水平平均跟踪误差 **`0.1374 m`**（最大 `0.2359 m`） |
+
 ---
 
 ## 3. CARLA / OpenHUTB 3D 场景与系统架构

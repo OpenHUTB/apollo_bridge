@@ -1,0 +1,39 @@
+landmark {
+  name: "Town10 South Boulevard"
+  waypoint {
+    pose {
+      x: -77.007
+      y: 64.709
+    }
+  }
+}
+
+landmark {
+  name: "Town10 North Straight"
+  waypoint {
+    pose {
+      x: -27.348
+      y: -28.108
+    }
+  }
+}
+
+landmark {
+  name: "Town10 East Avenue"
+  waypoint {
+    pose {
+      x: 72.652
+      y: -28.386
+    }
+  }
+}
+
+landmark {
+  name: "Town10 South Bend"
+  waypoint {
+    pose {
+      x: -85.58
+      y: -125.92
+    }
+  }
+}

@@ -113,13 +113,18 @@ class EgoVehicle(Vehicle):
         vehicle_chassis.driving_mode = Chassis.DrivingMode.COMPLETE_AUTO_DRIVE
         self.vehicle_chassis_writer.write(vehicle_chassis)
 
-        transform = self.carla_actor.get_transform()
-        spectator = self.world.get_spectator()
-        spectator.set_transform(
-            carla.Transform(transform.location + carla.Location(x=-10 * math.cos(math.radians(transform.rotation.yaw)),
-                                                                y=-10 * math.sin(math.radians(transform.rotation.yaw)),
-                                                                z=15),
-                            carla.Rotation(pitch=-45, yaw=transform.rotation.yaw)))
+        # In OpenHUTB Multirotor mode the spectator can move the drone too.
+        # Only one camera controller should write a transform on each tick.
+        if getattr(self.node, "drone_follower", None) is None:
+            transform = self.carla_actor.get_transform()
+            yaw = math.radians(transform.rotation.yaw)
+            offset = carla.Location(x=-10 * math.cos(yaw), y=-10 * math.sin(yaw), z=15)
+            self.world.get_spectator().set_transform(
+                carla.Transform(
+                    transform.location + offset,
+                    carla.Rotation(pitch=-45, yaw=transform.rotation.yaw),
+                )
+            )
 
         tf_stampeds = TransformStampeds()
         tf_stampeds.transforms.append(self.get_tf_msg())
