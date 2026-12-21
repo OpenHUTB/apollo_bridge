@@ -59,7 +59,7 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#42-安装-ubuntu-2204-缺失共享库">4.2 安装 Ubuntu 22.04 缺失共享库</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#43-配置-airsim-settingsjson-跳过交互弹窗">4.3 配置 AirSim settings.json 跳过交互弹窗</a>
+<li class="toctree-l3"><a class="reference internal" href="#43-配置-airsim-settingsjson支持默认无人机跟踪或纯-carla-模式">4.3 配置 AirSim settings.json（支持默认无人机跟踪或纯 CARLA 模式）</a>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#44-建立宿主机-python-310-虚拟环境">4.4 建立宿主机 Python 3.10 虚拟环境</a>
 </li>
@@ -76,6 +76,24 @@
 <li class="toctree-l3"><a class="reference internal" href="#前视相机行驶实时采集画面apollosensorcamerafront_6mmimagecompressed">前视相机行驶实时采集画面（/apollo/sensor/camera/front_6mm/image/compressed）</a>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#dreamview--openhutb-3d--前视相机--遥测四画面闭环关键帧">Dreamview + OpenHUTB 3D + 前视相机 + 遥测四画面闭环关键帧</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#7-town10hd-默认地图--默认-multirotor-无人机空地协同实测验收">7. Town10HD 默认地图 + 默认 Multirotor 无人机空地协同实测验收</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#71-跟随方式和启动检查">7.1 跟随方式和启动检查</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#72-复现固定起点">7.2 复现固定起点</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#73-固定起点复测2026-12-21">7.3 固定起点复测（2026-12-21）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#74-早期版本的录制与压测记录">7.4 早期版本的录制与压测记录</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#openhutb-town10hd-默认无人机跟踪-3d-主视口画面">OpenHUTB Town10HD 默认无人机跟踪 3D 主视口画面</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#无人机机载下视相机实时画面airsim-camera-0-pitch--30">无人机机载下视相机实时画面（AirSim Camera 0, Pitch -30°）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#town10hd-空地协同四画面闭环关键帧">Town10HD 空地协同四画面闭环关键帧</a>
 </li>
 </ul>
 </li>
@@ -169,16 +187,28 @@
 <td style="text-align: left;">新增跨 Python 版本 TCP CyberRT 中继协议、宿主机客户端与容器侧持久化转发服务</td>
 </tr>
 <tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/drone_follower.py">drone_follower.py</a></td>
+<td style="text-align: left;">新增轻量级纯 Python MsgPack-RPC AirSim 客户端与 <code>AirSimDroneFollower</code>，自动标定 CARLA ↔ AirSim NED 坐标偏移并控制默认 <code>airsim.drone</code> 实时跟踪 Apollo 自车（支持 <code>pose</code> / <code>flight</code> 双模式）</td>
+</tr>
+<tr>
 <td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/requirements_openhutb.txt">requirements_openhutb.txt</a></td>
-<td style="text-align: left;">声明宿主机 Python 3.10 虚拟环境所需的 <code>numpy==1.26.4</code>、<code>opencv-python-headless</code>、<code>protobuf==3.20.3</code> 等依赖</td>
+<td style="text-align: left;">声明宿主机 Python 3.10 虚拟环境所需的 <code>numpy==1.26.4</code>、<code>opencv-python-headless</code>、<code>protobuf==3.20.3</code>、<code>msgpack&gt;=1.0.0</code> 等依赖</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/main.py">main.py</a></td>
-<td style="text-align: left;">修复 <code>.daemo = True</code> 拼写错误为 <code>.daemon = True</code>；修复 <code>finally:</code> 判空、退出顺序（先 <code>carla_bridge.destroy()</code> 再切回异步）与 <code>3.0s</code> 异常断连超时；补充 <code>SIGINT</code>/<code>SIGTERM</code> 处理；新增 <code>--config</code>、<code>--host</code>、<code>--port</code>、<code>--town</code>、<code>--game-mode</code>、<code>--reload-world</code>、<code>--objects-file</code>、<code>--relay</code>、<code>--relay-host</code>、<code>--relay-port</code>；新增 <code>_normalize_town_with_game_mode</code> 自动拼接 <code>?GAME=CARLA</code>，并在比较地图时剥离 <code>?</code> 查询参数以跳过同名地图重复 <code>load_world</code></td>
+<td style="text-align: left;">修复 <code>.daemo = True</code> 拼写错误为 <code>.daemon = True</code>；修复 <code>finally:</code> 判空与 <code>3.0s</code> 异常断连超时；新增 <code>--config</code>、<code>--host</code>、<code>--port</code>、<code>--town</code>、<code>--game-mode</code>、<code>--reload-world</code>、<code>--objects-file</code>、<code>--relay</code>、<code>--drone-follow</code>、<code>--drone-mode</code>、<code>--drone-back</code>、<code>--drone-height</code>、<code>--drone-pitch</code> 等参数及 <code>_map_name_matches</code> 地图匹配逻辑</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/config/settings.yaml">settings.yaml</a></td>
-<td style="text-align: left;">新增 <code>game_mode: ''</code> 与 <code>cyber_relay</code> 默认配置段</td>
+<td style="text-align: left;">新增 <code>game_mode: ''</code>、<code>cyber_relay</code> 与 <code>drone_follow</code>（默认均 <code>enabled: False</code> 保持向后兼容）配置段</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/sensor/object_sensor.py">object_sensor.py</a></td>
+<td style="text-align: left;">只发布车辆、行人和静态障碍物。OpenHUTB 的 <code>airsim.drone</code> 由工厂注册为普通 <code>Actor</code>，自然排除在列表外</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/map/carla_town10hd/default_end_way_point.txt">carla_town10hd/default_end_way_point.txt</a></td>
+<td style="text-align: left;">新增 <code>Town10HD</code> 4 个通过 Dreamview <code>CheckRoutingPoint</code> 校验的预设路由终点</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a href="https://github.com/OpenHUTB/apollo_bridge/blob/master/carla_bridge/core/node.py">node.py</a></td>
@@ -218,8 +248,31 @@ apt-get<span class="w"> </span>download<span class="w"> </span>libomp5-14<span c
 <span class="w">  </span>dpkg-deb<span class="w"> </span>-x<span class="w"> </span><span class="s2">"</span><span class="nv">$deb</span><span class="s2">"</span><span class="w"> </span>&lt;WORKDIR&gt;/extra_libs
 <span class="k">done</span>
 </code></pre></div>
-<h3 id="43-配置-airsim-settingsjson-跳过交互弹窗">4.3 配置 AirSim <code>settings.json</code> 跳过交互弹窗</h3>
+<h3 id="43-配置-airsim-settingsjson支持默认无人机跟踪或纯-carla-模式">4.3 配置 AirSim <code>settings.json</code>（支持默认无人机跟踪或纯 CARLA 模式）</h3>
 <p>在启动 OpenHUTB 前配置 <code>Documents/AirSim/settings.json</code>（若当前用户 <code>$HOME/Documents</code> 权限受限，可通过独立环境变量 <code>HOME=&lt;WORKDIR&gt;/airsim_home</code> 隔离）：</p>
+<p><strong>推荐：保留默认无人机模式（<code>Multirotor</code>，用于空地协同跟踪 Apollo 自车）：</strong></p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"SeeDocsAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/Microsoft/AirSim/blob/main/docs/settings.md"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"SettingsVersion"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"SimMode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Multirotor"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"Vehicles"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"SimpleFlight"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"VehicleType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SimpleFlight"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"AutoCreate"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"Cameras"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"0"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"CaptureSettings"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nt">"ImageType"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Width"</span><span class="p">:</span><span class="w"> </span><span class="mi">640</span><span class="p">,</span><span class="w"> </span><span class="nt">"Height"</span><span class="p">:</span><span class="w"> </span><span class="mi">360</span><span class="w"> </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"X"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nt">"Y"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Z"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"Pitch"</span><span class="p">:</span><span class="w"> </span><span class="mf">-30.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Roll"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"Yaw"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>备选：纯地面车辆模式（配合 <code>--game-mode CARLA</code>）：</strong></p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"SeeDocsAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/Microsoft/AirSim/blob/main/docs/settings.md"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"SettingsVersion"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.2</span><span class="p">,</span>
@@ -236,7 +289,7 @@ pip<span class="w"> </span>install<span class="w"> </span>--no-deps<span class="
 <p>仓库内置 <code>carla_town*</code> 地图的 <code>signal</code> 元素不包含 <code>subsignal</code> 字段，Apollo <code>v8.0.0</code> Dreamview 默认 <code>showMapSignal: true</code> 会在 <code>traffic_signals.js</code> 触发异常，使页面持续停留在 <code>"Please send car initial position and map data."</code>。在 <code>&lt;WORKDIR&gt;/apollo/modules/dreamview/frontend/dist/parameters.json</code> 中将 <code>"showMapSignal":{"default":true,"menuId":"mapSignal"}</code> 改为 <code>false</code>，刷新浏览器（<code>Ctrl + Shift + R</code>）即可正常渲染 3D 地图并解锁 <code>Route Editing</code>。</p>
 <hr/>
 <h2 id="5-四步标准启动流程sop">5. 四步标准启动流程（SOP）</h2>
-<p>以下假设容器名为 <code>apollo_dev_&lt;USER&gt;</code>，代码已同步至 <code>&lt;WORKDIR&gt;/apollo/modules/carla_bridge</code>（<code>config/objects.json</code> 可按需调低相机分辨率如 <code>640x480</code>、<code>sensor_tick: 0.2</code>）：</p>
+<p>请先把命令中的 <code>&lt;WORKDIR&gt;</code>、<code>&lt;OPENHUTB_DIR&gt;</code> 替换成实际目录。以下假设容器 <code>apollo_dev_&lt;USER&gt;</code> 已启动，桥接代码已同步至 <code>&lt;WORKDIR&gt;/apollo/modules/carla_bridge</code>。选用 Town10HD 时，请先同步 <code>map/carla_town10hd/</code> 至 Apollo 的 <code>modules/map/data/carla_town10hd/</code>，确认 <code>modules/common/data/global_flagfile.txt</code> 只有一行生效的 <code>--map_dir=/apollo/modules/map/data/carla_town10hd</code>。如果第 4.3 节使用了独立的 <code>HOME</code>，第 3 步也要用相同的 <code>HOME</code> 启动模拟器。</p>
 <ol>
 <li><strong>容器内启动 Monitor 与 Dreamview（强制使用 <code>libtorch_cpu</code>）</strong>：
    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">HOME</span><span class="o">=</span><span class="s2">"/home/</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">USER</span><span class="o">=</span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span><span class="s2">"apollo_dev_</span><span class="si">${</span><span class="nv">USER</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'</span>
@@ -260,15 +313,29 @@ pip<span class="w"> </span>install<span class="w"> </span>--no-deps<span class="
 <span class="nv">LD_LIBRARY_PATH</span><span class="o">=</span><span class="s2">"&lt;WORKDIR&gt;/extra_libs/usr/lib/x86_64-linux-gnu:&lt;WORKDIR&gt;/extra_libs/usr/lib/llvm-14/lib:</span><span class="si">${</span><span class="nv">LD_LIBRARY_PATH</span><span class="k">:-</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 &lt;OPENHUTB_DIR&gt;/CarlaUE4.sh<span class="w"> </span>-nosound<span class="w"> </span>-windowed<span class="w"> </span>-ResX<span class="o">=</span><span class="m">960</span><span class="w"> </span>-ResY<span class="o">=</span><span class="m">540</span><span class="w"> </span>-quality-level<span class="o">=</span>Low<span class="w"> </span>-carla-rpc-port<span class="o">=</span><span class="m">2000</span>
 </code></pre></div></li>
-<li><strong>宿主机 Python 3.10 启动 <code>carla_bridge</code>（<code>--game-mode CARLA --relay</code>）</strong>：
-   <div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>&lt;WORKDIR&gt;/apollo_bridge:&lt;WORKDIR&gt;/apollo/modules:&lt;WORKDIR&gt;/apollo:&lt;WORKDIR&gt;/apollo/bazel-bin<span class="w"> </span><span class="se">\</span>
+<li><strong>宿主机 Python 3.10 启动 <code>carla_bridge</code></strong>：<blockquote>
+<p>若 <code>&lt;WORKDIR&gt;/apollo/bazel-bin</code> 为指向容器内 <code>/apollo/.cache/...</code> 的绝对软链接，宿主机侧请将 <code>PYTHONPATH</code> 中的 <code>bazel-bin</code> 解析为宿主机实际缓存路径（<code>&lt;WORKDIR&gt;/apollo/.cache/bazel/&lt;hash&gt;/execroot/apollo/bazel-out/k8-fastbuild/bin</code>），否则宿主机 Python 将报 <code>ModuleNotFoundError: No module named 'cyber.proto.clock_pb2'</code>。</p>
+</blockquote>
+</li>
+</ol>
+<p><strong>推荐方式 A：默认 <code>Town10HD</code> 地图 + 默认 <code>Multirotor</code> 无人机空地协同跟踪（<code>--drone-follow</code>）</strong>：
+   </p><div class="highlight"><pre><span></span><code><span class="nv">BAZEL_BIN</span><span class="o">=</span><span class="k">$(</span>find<span class="w"> </span>&lt;WORKDIR&gt;/apollo/.cache/bazel<span class="w"> </span>-maxdepth<span class="w"> </span><span class="m">6</span><span class="w"> </span>-path<span class="w"> </span><span class="s2">"*/execroot/apollo/bazel-out/k8-fastbuild/bin"</span><span class="w"> </span>-print<span class="w"> </span>-quit<span class="k">)</span>
+<span class="nv">PYTHONPATH</span><span class="o">=</span>&lt;WORKDIR&gt;/apollo_bridge:&lt;WORKDIR&gt;/apollo/modules:&lt;WORKDIR&gt;/apollo:<span class="si">${</span><span class="nv">BAZEL_BIN</span><span class="si">}</span><span class="w"> </span><span class="se">\</span>
+&lt;WORKDIR&gt;/openhutb_venv/bin/python<span class="w"> </span>-u<span class="w"> </span>&lt;WORKDIR&gt;/apollo_bridge/carla_bridge/main.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">2000</span><span class="w"> </span>--town<span class="w"> </span>Town10HD<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--relay<span class="w"> </span>--relay-host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--relay-port<span class="w"> </span><span class="m">20005</span><span class="w"> </span>--drone-follow<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--objects-file<span class="w"> </span>&lt;WORKDIR&gt;/apollo/modules/carla_bridge/config/objects.json
+</code></pre></div>
+   随后在浏览器访问 <code>http://localhost:8888/</code>，选择 <strong><code>Carla Bridge</code> | <code>Mkz Example</code> | <code>Carla Town10hd</code></strong>，开启 5 个核心模块（<code>Routing</code>、<code>Prediction</code>、<code>Planning</code>、<code>Control</code>、<code>Storytelling</code>），在 <code>Route Editing</code> 或 <code>Tasks → Default Routing</code> 下发预设终点即可。
+<p>默认 <code>objects.json</code> 随机选择起点。要复现固定起点的转弯跟拍，请先按第 7 节生成配置，并替换上面命令的 <code>--objects-file</code> 路径。</p>
+<p><strong>方式 B：切为纯 CARLA 第三人称追尾视角（<code>Town01?GAME=CARLA</code>）</strong>：
+   </p><div class="highlight"><pre><span></span><code><span class="nv">PYTHONPATH</span><span class="o">=</span>&lt;WORKDIR&gt;/apollo_bridge:&lt;WORKDIR&gt;/apollo/modules:&lt;WORKDIR&gt;/apollo:<span class="si">${</span><span class="nv">BAZEL_BIN</span><span class="si">}</span><span class="w"> </span><span class="se">\</span>
 &lt;WORKDIR&gt;/openhutb_venv/bin/python<span class="w"> </span>-u<span class="w"> </span>&lt;WORKDIR&gt;/apollo_bridge/carla_bridge/main.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">2000</span><span class="w"> </span>--town<span class="w"> </span>Town01<span class="w"> </span>--game-mode<span class="w"> </span>CARLA<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--relay<span class="w"> </span>--relay-host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--relay-port<span class="w"> </span><span class="m">20005</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--objects-file<span class="w"> </span>&lt;WORKDIR&gt;/apollo/modules/carla_bridge/config/objects.json
 </code></pre></div>
-   随后在浏览器访问 <code>http://localhost:8888/</code>，选择 <strong><code>Carla Bridge</code> | <code>Mkz Example</code> | <code>Carla Town01</code></strong>，开启 5 个核心模块（<code>Routing</code>、<code>Prediction</code>、<code>Planning</code>、<code>Control</code>、<code>Storytelling</code>），在 <code>Route Editing</code> 下发终点即可自动行驶。</li>
-</ol>
+   随后在 Dreamview 选择 <strong><code>Carla Bridge</code> | <code>Mkz Example</code> | <code>Carla Town01</code></strong>。桥接程序会跳过同名地图的重载，单独修改 <code>--game-mode</code> 不会切换已加载的同名世界。确需重载时请显式传 <code>--reload-world</code>。
 <hr/>
 <h2 id="6-原生-ubuntu-2204-实机闭环验收数据与截图">6. 原生 Ubuntu 22.04 实机闭环验收数据与截图</h2>
 <p>在 <code>Town01?GAME=CARLA</code> 与 <code>Carla Bridge | Mkz Example | Carla Town01</code> 配置下，实测完成全套验收：</p>
@@ -303,7 +370,134 @@ pip<span class="w"> </span>install<span class="w"> </span>--no-deps<span class="
 <h3 id="前视相机行驶实时采集画面apollosensorcamerafront_6mmimagecompressed">前视相机行驶实时采集画面（<code>/apollo/sensor/camera/front_6mm/image/compressed</code>）</h3>
 <p><img alt="OpenHUTB Town01 前视相机行驶画面" src="../images/ubuntu_openhutb_town01_front_cam.jpg"/></p>
 <h3 id="dreamview--openhutb-3d--前视相机--遥测四画面闭环关键帧">Dreamview + OpenHUTB 3D + 前视相机 + 遥测四画面闭环关键帧</h3>
-<p><img alt="Apollo v8.0.0 与 OpenHUTB 2.10.1 四画面闭环关键帧" src="../images/ubuntu_openhutb_closed_loop_4panel.jpg"/></p></div>
+<p><img alt="Apollo v8.0.0 与 OpenHUTB 2.10.1 四画面闭环关键帧" src="../images/ubuntu_openhutb_closed_loop_4panel.jpg"/></p>
+<hr/>
+<h2 id="7-town10hd-默认地图--默认-multirotor-无人机空地协同实测验收">7. <code>Town10HD</code> 默认地图 + 默认 <code>Multirotor</code> 无人机空地协同实测验收</h2>
+<h3 id="71-跟随方式和启动检查">7.1 跟随方式和启动检查</h3>
+<ul>
+<li>使用仓库自带的 <code>settings.yaml</code> 时，<code>--drone-follow</code> 选择 <code>drone_follow.town</code>（<code>Town10HD</code>）。显式 <code>--town</code> 优先。不开启跟随时仍按 <code>carla.town</code> 启动，无需安装 <code>msgpack</code>。</li>
+<li>使用主动同步模式、默认 AirSim GameMode 和一架 <code>SimpleFlight</code>。日志应出现 <code>AirSim drone follower connected</code> 与 <code>airsim.drone</code>。只有 <code>enabled</code> 说明已读取参数，尚未确认连接。若没有找到唯一的无人机，车辆继续运行，桥接程序间隔重试。</li>
+<li>默认 <code>--drone-mode pose</code> 用 <code>simSetKinematics</code> 更新位姿并清除累积速度，预估下一帧车位，忽略碰撞。该模式适合视角跟拍。默认 <code>--drone-back 10 --drone-height 10</code>，单位为米。<code>--drone-pitch</code> 设置机身俯仰角，机载相机的安装角单独在第 4.3 节配置。</li>
+<li>可选 <code>--drone-mode flight</code> 首帧放置无人机，随后由 SimpleFlight 定高并追赶移动目标。速度上限为 <code>flight_speed</code>（米/秒），<code>flight_interval</code> 控制两次指令的最小帧间隔。转弯时会有滞后，机身姿态由飞控决定。两种模式均未实现自主避障。</li>
+<li>用 <code>Ctrl+C</code> 先停桥，再关模拟器。桥会尝试恢复原始机位，并在飞行模式释放控制权。若模拟器已退出，则无法恢复机位。</li>
+</ul>
+<h3 id="72-复现固定起点">7.2 复现固定起点</h3>
+<p>在仓库根目录执行下列命令生成独立配置，保留原始 <code>objects.json</code>。配置文件使用 Apollo 坐标，和 CARLA 相比，<code>y</code> 和 <code>yaw</code> 的符号相反。这里的 <code>yaw</code> 以度为单位。</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'PYTHON'</span>
+<span class="s">import json</span>
+<span class="s">from pathlib import Path</span>
+
+<span class="s">data = json.loads(Path("carla_bridge/config/objects.json").read_text())</span>
+<span class="s">ego = next(obj for obj in data["objects"] if obj["id"] == "ego_vehicle")</span>
+<span class="s">ego["spawn_point"] = dict(x=-48.567417, y=-102.479195, z=0.6, roll=0, pitch=0, yaw=-89.83876)</span>
+<span class="s">for sensor in ego["sensors"]:</span>
+<span class="s">    if sensor["type"] == "sensor.camera.rgb":</span>
+<span class="s">        sensor.update(image_size_x=640, image_size_y=480, sensor_tick=0.2)</span>
+<span class="s">Path("/tmp/objects_town10hd.json").write_text(json.dumps(data, indent=2))</span>
+<span class="s">PYTHON</span>
+</code></pre></div>
+<p>按方式 A 启动并传入 <code>--objects-file /tmp/objects_town10hd.json</code>。先确认车辆在 Dreamview 中位于 <code>(-48.57, -102.48)</code> 附近，再从 <code>Tasks → Default Routing</code> 选择同向车道终点 <code>Town10 South Bend</code>（<code>-85.58, -125.92</code>）。若换用更远的起点，入弯速度可能过高，出现偏离参考线的情况。校验终点可用于路由只说明它位于有效车道上，实际行驶还要检查定位、规划和相机画面。</p>
+<p>在宿主机虚拟环境下运行 <code>python -m unittest discover -s tests -v</code> 可离线检查跟随逻辑。桥接集成测试需要第 5 节中的 OpenHUTB wheel 和 Apollo 生成的 Python 模块路径，无需启动模拟器。</p>
+<h3 id="73-固定起点复测2026-12-21">7.3 固定起点复测（2026-12-21）</h3>
+<p>在原生 Ubuntu 22.04、OpenHUTB 2.10.1 离屏渲染、Apollo v8.0.0 和默认 <code>pose</code> 跟随模式下，从上述起点发送 Dreamview 路由请求。记录时使用同一帧的自车和无人机位姿，以自车航向后方 10 米为水平目标，分别计算平面误差和相对高度。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>实测结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>待命</td>
+<td>6.03 秒，自车累计位移 0 米</td>
+</tr>
+<tr>
+<td>下发路线后</td>
+<td>实际 70.44 秒，仿真 37.15 秒，自车行驶 54.63 米，无人机移动 58.36 米（水平投影）</td>
+</tr>
+<tr>
+<td>跟踪</td>
+<td>718 个同步样本，水平平均误差 0.0039 米，最大误差 0.0160 米，平均相对高度 9.95 米，最大高度偏差 0.303 米</td>
+</tr>
+<tr>
+<td>规控</td>
+<td>最高车速 5.33 米/秒，末速 0，末帧定位约为 <code>(-80.43, -130.48)</code>，与路由目标相距约 6.9 米。监测期间未见规划急停或控制安全模式</td>
+</tr>
+<tr>
+<td>退出</td>
+<td>发送 <code>SIGINT</code> 后约 0.45 秒退出，恢复异步模式，未残留自车和车载传感器</td>
+</tr>
+</tbody>
+</table>
+<p>相同起点和终点的另外两次独立复测如下。表中时间和样本均从发出路由请求后开始统计。</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>实际时间 / 仿真时间</th>
+<th>样本数</th>
+<th>自车里程</th>
+<th>水平误差（平均 / 最大）</th>
+<th>平均相对高度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pose</code>，同时录制双视角</td>
+<td>84.08 / 40.85 秒</td>
+<td>791</td>
+<td>54.80 米</td>
+<td>0.0032 / 0.0395 米</td>
+<td>9.94 米</td>
+</tr>
+<tr>
+<td><code>flight</code>，SimpleFlight 飞控</td>
+<td>65.21 / 35.20 秒</td>
+<td>680</td>
+<td>54.84 米</td>
+<td>1.109 / 3.678 米</td>
+<td>9.77 米</td>
+</tr>
+</tbody>
+</table>
+<p>默认 <code>pose</code> 适合稳定跟拍。表中的毫米级平均误差描述仿真位姿设定的结果，不能用来衡量飞控精度。双视角录制中自车在终点附近短暂停车后又缓慢起步，三次复测均未见规划急停或控制安全模式。这里验证的是转弯跟随，导航到点精度需单独验收。</p>
+<p><img alt="固定起点转弯时的无人机机载画面、Apollo 前视画面和控制指令" src="../images/ubuntu_openhutb_town10_drone_turn.jpg"/></p>
+<p>关闭程序时先停止桥并保存测试结果。本机离屏运行的 OpenHUTB 2.10.1 在退出时曾报 UE4 <code>Signal 11</code>。仅启动模拟器、未连接桥时执行 <code>quit</code> 也能复现，需与桥的退出状态分开检查。</p>
+<h3 id="74-早期版本的录制与压测记录">7.4 早期版本的录制与压测记录</h3>
+<p>下表及截图来自原版 <code>pose</code> 模式。跟踪距离按无人机实际位置与自车后方目标点的水平距离计算。录制时长采用实际时间。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">验收项目</th>
+<th style="text-align: left;"><code>Town10HD</code> + 默认无人机模式实测关键指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>无路由待命零蠕动（Gate A）</strong></td>
+<td style="text-align: left;">自车漂移 <code>0.0000 m</code>，车速 <code>0.0000 m/s</code>，<code>brake = 50.0%</code>，无人机水平跟踪误差 <code>0.0000 m</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>64.43 秒 <code>Town10HD</code> 长时闭环压测</strong></td>
+<td style="text-align: left;">由 CARLA 坐标 <code>(-48.582, 60.628)</code> 自动起步并在街区转弯驶向 <code>(-89.122, 127.474)</code>，累计行驶 <code>111.82 m</code>（净位移 <code>78.18 m</code>），最高车速 <code>15.998 m/s</code>，<code>planning_ready_count = 371/413</code>（最高 <code>216</code> 点），<code>/apollo/control</code> <code>7483</code> 条；无人机同步飞行 <code>115.9 m</code>，水平平均跟踪误差 <strong><code>0.286 m</code></strong>（最大 <code>0.802 m</code>），相对车身平均高度 <code>10.424 m</code>，零 <code>Xid 31</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>68.0 秒四画面空地协同录制验收</strong></td>
+<td style="text-align: left;">从非路口主干道（Apollo 坐标 <code>(-67.253, -27.984)</code>） 出发经 <code>6.0 s</code> 待命后穿过中心路口（<code>first_brake = 50.0% → min_brake = 0.0%</code>，<code>max_throttle = 84.38%</code>，<code>estop_seen = False</code>），无人机水平平均误差 <strong><code>0.1374 m</code></strong>（最大 <code>0.2359 m</code>）；同步采集 OpenHUTB 3D 视口（<code>498</code> 帧）+ 无人机机载相机（<code>46</code> 帧）+ Dreamview <code>Carla Town10hd</code>（<code>102</code> 帧，零 JS 异常）+ 前视相机遥测，输出 <code>5.43 MiB</code> H.264 视频</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Gate C 优雅退出与兼容保护</strong></td>
+<td style="text-align: left;"><code>SIGINT</code> 后 <code>0.411 s</code>–<code>0.817 s</code> 退出并恢复异步模式；<code>/apollo/perception/obstacles</code> 未将跟拍无人机列为路面障碍物</td>
+</tr>
+</tbody>
+</table>
+<h3 id="openhutb-town10hd-默认无人机跟踪-3d-主视口画面">OpenHUTB <code>Town10HD</code> 默认无人机跟踪 3D 主视口画面</h3>
+<p><img alt="OpenHUTB Town10HD 默认无人机跟踪 3D 视角" src="../images/ubuntu_openhutb_town10_drone_view.jpg"/></p>
+<h3 id="无人机机载下视相机实时画面airsim-camera-0-pitch--30">无人机机载下视相机实时画面（AirSim Camera 0, Pitch -30°）</h3>
+<p><img alt="OpenHUTB Town10HD 无人机机载俯视相机画面" src="../images/ubuntu_openhutb_town10_drone_fpv.jpg"/></p>
+<h3 id="town10hd-空地协同四画面闭环关键帧"><code>Town10HD</code> 空地协同四画面闭环关键帧</h3>
+<p><img alt="Apollo v8.0.0 与 OpenHUTB Town10HD 空地协同四画面关键帧" src="../images/ubuntu_openhutb_town10_drone_4panel.jpg"/></p></div>
 </div>
 </div><footer>
 <div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">

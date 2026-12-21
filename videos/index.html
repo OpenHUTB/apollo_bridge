@@ -71,6 +71,8 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#22-openhutb-前视相机与四画面闭环关键帧">2.2 OpenHUTB 前视相机与四画面闭环关键帧</a>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="#23-openhutb-默认-town10hd--默认无人机模式multirotor空地协同实测">2.3 OpenHUTB 默认 Town10HD + 默认无人机模式（Multirotor）空地协同实测</a>
+</li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#3-carla--openhutb-3d-场景与系统架构">3. CARLA / OpenHUTB 3D 场景与系统架构</a>
@@ -192,6 +194,36 @@
 <tr>
 <td style="text-align: left;"><strong>72.0 秒四画面闭环</strong></td>
 <td style="text-align: left;">由 <code>(339.296, -183.888)</code> 出发经 90° 左转驶向 <code>Town01 North Road</code>，累计路径 <code>153.75 m</code>（净位移 <code>133.37 m</code>），最高车速 <code>12.21 m/s</code>，规划最高 <code>201</code> 点</td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-openhutb-默认-town10hd--默认无人机模式multirotor空地协同实测">2.3 OpenHUTB 默认 <code>Town10HD</code> + 默认无人机模式（<code>Multirotor</code>）空地协同实测</h3>
+<p>保留 OpenHUTB 默认 <code>Town10HD</code> 场景与 AirSim 多旋翼模式（<code>SimMode: "Multirotor"</code>），通过 <code>--drone-follow</code> 驱动 <code>airsim.drone</code> 实时跟踪 Apollo <code>v8.0.0</code> 自车。下图来自固定起点的弯道复测，左侧是机载相机，右侧是 Apollo 前视相机及控制指令。详见<a href="../OpenHUTB_Apollo8/">复现步骤和两种跟随模式的实测结果</a>。</p>
+<p><img alt="Town10HD 固定起点转弯跟拍实测" src="../images/ubuntu_openhutb_town10_drone_turn.jpg"/></p>
+<p>以下截图及表格记录早期版本的主视口、机载相机和四画面测试。</p>
+<p><img alt="OpenHUTB Town10HD 默认无人机跟踪 3D 视角" src="../images/ubuntu_openhutb_town10_drone_view.jpg"/></p>
+<p>无人机机载俯视相机（AirSim Camera <code>0</code>，俯仰 <code>-30°</code>）实时视角与四画面空地协同闭环关键帧（OpenHUTB 3D 视口 + 无人机俯视相机 + Dreamview <code>Carla Town10hd</code> + 前视相机遥测）：</p>
+<p><img alt="OpenHUTB Town10HD 无人机机载俯视相机画面" src="../images/ubuntu_openhutb_town10_drone_fpv.jpg"/></p>
+<p><img alt="Apollo v8.0.0 与 OpenHUTB Town10HD 空地协同四画面关键帧" src="../images/ubuntu_openhutb_town10_drone_4panel.jpg"/></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">验收项目</th>
+<th style="text-align: left;"><code>Town10HD</code> + 默认无人机模式实测关键指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>无路由待命零蠕动（Gate A）</strong></td>
+<td style="text-align: left;">位移 <code>0.0000 m</code>，车速 <code>0.0000 m/s</code>，<code>brake = 50.0%</code>，无人机水平跟踪误差 <code>0.0000 m</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>64.43 秒 <code>Town10HD</code> 长时闭环</strong></td>
+<td style="text-align: left;">累计行驶 <code>111.82 m</code>（净位移 <code>78.18 m</code>），最高车速 <code>15.998 m/s</code>，<code>planning_ready_count = 371/413</code>（最高 <code>216</code> 点）；无人机同步飞行 <code>115.9 m</code>，水平平均跟踪误差 <strong><code>0.286 m</code></strong>（最大 <code>0.802 m</code>），零 <code>Xid 31</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>68.0 秒四画面空地协同录制</strong></td>
+<td style="text-align: left;">同步采集 OpenHUTB 3D（<code>498</code> 帧）+ 无人机俯视相机（<code>46</code> 帧）+ Dreamview（<code>102</code> 帧）+ 前视相机遥测，无人机水平平均跟踪误差 <strong><code>0.1374 m</code></strong>（最大 <code>0.2359 m</code>）</td>
 </tr>
 </tbody>
 </table>

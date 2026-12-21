@@ -105,7 +105,7 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#18-启动-openhutb-carlaue4sh-缺少-libcso1--libcabiso1或卡在-choose-vehicle-弹窗无-rpc-响应">18. 启动 OpenHUTB CarlaUE4.sh 缺少 libc++.so.1 / libc++abi.so.1，或卡在 "Choose Vehicle" 弹窗无 RPC 响应</a>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#19-openhutb-3d-窗口画面始终卡在半空中的静止黑色-suv不随-apollo-自车移动">19. OpenHUTB 3D 窗口画面始终卡在半空中的静止黑色 SUV，不随 Apollo 自车移动</a>
+<li class="toctree-l3"><a class="reference internal" href="#19-openhutb-3d-窗口画面始终卡在半空中的静止载体不随-apollo-自车移动">19. OpenHUTB 3D 窗口画面始终卡在半空中的静止载体，不随 Apollo 自车移动</a>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#20-dreamview-长期停留在-please-send-car-initial-position-and-map-data左侧菜单置灰">20. Dreamview 长期停留在 Please send car initial position and map data.，左侧菜单置灰</a>
 </li>
@@ -302,20 +302,23 @@
 <ul>
 <li><strong>现象 / 日志</strong>：容器内 Python <code>3.6.9</code> 使用旧版 <code>carla-0.9.14-py3.7-linux-x86_64.egg</code> 连接 OpenHUTB <code>v2.10.1</code> 立即报 <code>Client API version = 0.9.14</code> / <code>Simulator API version = 3826207bc-dirty</code> 并触发 <code>terminate called after throwing an instance of 'std::bad_alloc'</code>；同时官方提供的 <code>hutb-2.10.1-cp310-cp310-linux_x86_64.whl</code> 仅支持 Python <code>3.10</code>。</li>
 <li><strong>根本原因</strong>：OpenHUTB <code>v2.10.x</code> 已升级至 CARLA <code>0.9.16</code> 协议及扩展 API，必须与匹配的 <code>hutb</code> 客户端配对，且其 <code>cp310</code> wheel 与 Apollo <code>v8.0.0</code> 容器的 <code>cyber_py3</code>（Python <code>3.6.9</code>）ABI 不同。</li>
-<li><strong>解决方案</strong>：采用宿主机 Python <code>3.10</code> 虚拟环境 + 容器内 TCP Relay 模式：容器内运行 <code>cyber_relay.py</code>，宿主机虚拟环境安装 <code>carla_bridge/requirements_openhutb.txt</code> 与 <code>--no-deps</code> 安装 <code>hutb-*.whl</code> 后使用 <code>--relay</code> 参数启动 <code>carla_bridge/main.py</code>（详见 <a href="../OpenHUTB_Apollo8/">Apollo v8.0.0 与 OpenHUTB 适配指南</a>）。</li>
+<li><strong>解决方案</strong>：采用宿主机 Python <code>3.10</code> 虚拟环境 + 容器内 TCP Relay 模式：容器内运行 <code>cyber_relay.py</code>，宿主机虚拟环境安装 <code>carla_bridge/requirements_openhutb.txt</code>（含 <code>msgpack&gt;=1.0.0</code>）与 <code>--no-deps</code> 安装 <code>hutb-*.whl</code> 后使用 <code>--relay</code> 参数启动 <code>carla_bridge/main.py</code>（注意宿主机 <code>PYTHONPATH</code> 需指向实际的宿主机 <code>bazel-bin</code> 目录，避免 <code>&lt;WORKDIR&gt;/apollo/bazel-bin</code> 绝对软链接失效；详见 <a href="../OpenHUTB_Apollo8/">Apollo v8.0.0 与 OpenHUTB 适配指南</a>）。</li>
 </ul>
 <h3 id="18-启动-openhutb-carlaue4sh-缺少-libcso1--libcabiso1或卡在-choose-vehicle-弹窗无-rpc-响应">18. 启动 OpenHUTB <code>CarlaUE4.sh</code> 缺少 <code>libc++.so.1</code> / <code>libc++abi.so.1</code>，或卡在 <code>"Choose Vehicle"</code> 弹窗无 RPC 响应</h3>
 <ul>
 <li><strong>现象 / 日志</strong>：Ubuntu 22.04 直接启动 <code>CarlaUE4.sh</code> 报找不到 <code>libomp.so.5</code>、<code>libc++.so.1</code>、<code>libc++abi.so.1</code> 或 <code>libunwind.so.1</code>；启动后端口 <code>2000</code> 虽处于监听状态，但桌面弹出 <code>"Choose Vehicle"</code> 对话框并导致 <code>carla.Client</code> 连接超时（部分系统若默认 <code>$HOME/Documents</code> 权限受限也会导致设置无法读取）。</li>
 <li><strong>根本原因</strong>：OpenHUTB 二进制依赖 LLVM-14 C++ 运行库；此外 OpenHUTB 默认未指定 AirSim <code>SimMode</code> 时会在主线程阻塞等待用户弹窗选择载体类型。</li>
-<li><strong>解决方案</strong>：安装或无 <code>sudo</code> 解包 <code>libomp5-14</code>、<code>libc++1-14</code>、<code>libc++abi1-14</code>、<code>libunwind-14</code> 并加入 <code>LD_LIBRARY_PATH</code>；在 <code>$HOME/Documents/AirSim/settings.json</code>（或通过独立 <code>HOME=&lt;WORKDIR&gt;/airsim_home</code>）写入 <code>"SettingsVersion": 1.2</code> 与 <code>"SimMode": "Car"</code> 自动跳过弹窗。</li>
+<li><strong>解决方案</strong>：安装或无 <code>sudo</code> 解包 <code>libomp5-14</code>、<code>libc++1-14</code>、<code>libc++abi1-14</code>、<code>libunwind-14</code> 并加入 <code>LD_LIBRARY_PATH</code>；在 <code>$HOME/Documents/AirSim/settings.json</code>（或通过独立 <code>HOME=&lt;WORKDIR&gt;/airsim_home</code>）写入 <code>"SettingsVersion": 1.2</code> 与 <code>"SimMode": "Multirotor"</code> 自动跳过弹窗。仅在使用纯车辆模式时选择 <code>"SimMode": "Car"</code>。</li>
 </ul>
-<h3 id="19-openhutb-3d-窗口画面始终卡在半空中的静止黑色-suv不随-apollo-自车移动">19. OpenHUTB 3D 窗口画面始终卡在半空中的静止黑色 SUV，不随 Apollo 自车移动</h3>
+<h3 id="19-openhutb-3d-窗口画面始终卡在半空中的静止载体不随-apollo-自车移动">19. OpenHUTB 3D 窗口画面始终卡在半空中的静止载体，不随 Apollo 自车移动</h3>
 <ul>
-<li><strong>现象 / 日志</strong>：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆黑色静止 <code>PhysXCar</code> 的视角。</li>
+<li><strong>现象 / 日志</strong>：Dreamview 中自车已正常行驶几十米，前视相机也有变化，但 OpenHUTB 桌面窗口始终停留在高空斜视一辆静止载体（如黑色 <code>PhysXCar</code> 或原地悬停无人机）的视角。</li>
 <li><strong>根本原因</strong>：OpenHUTB 默认 <code>GameMode</code> 为 <code>/Script/AirSim.SimWorldGameMode</code>，其为兼容 AirSim 输入刻意不接管 CARLA <code>SpectatorPawn</code>，导致 <code>ego_vehicle.py</code> 更新观察者位姿不会反映到主视口。</li>
-<li><strong>解决方案</strong>：启动 <code>carla_bridge/main.py</code> 时附带 <code>--game-mode CARLA</code>（或在 <code>town</code> 后传 <code>Town01?GAME=CARLA</code>），通过 <code>load_world("Town01?GAME=CARLA")</code> 切换至纯 <code>CarlaGameMode</code> 即可恢复第三人称追尾视角。</li>
+<li><strong>解决方案</strong>：</li>
+<li><strong>推荐（保留默认无人机空地协同模式）</strong>：在 <code>AirSim/settings.json</code> 中使用 <code>SimMode: "Multirotor"</code>，启动 <code>carla_bridge/main.py</code> 时不传 <code>--game-mode CARLA</code>，改为附加 <strong><code>--drone-follow</code></strong>（默认在自车后方 <code>10 m</code>、上方 <code>10 m</code> 处实时跟随）。仿真桥会自动连接 AirSim <code>:41451</code> 端口驱动 <code>airsim.drone</code> 跟踪 Apollo 自车，从而让 OpenHUTB 默认无人机 3D 视口与机载俯视相机同步跟随车辆移动；</li>
+<li><strong>备选（纯 CARLA 追尾模式）</strong>：若不需要无人机，可在启动 <code>carla_bridge/main.py</code> 时附带 <code>--game-mode CARLA</code>（或在 <code>town</code> 后传 <code>Town01?GAME=CARLA</code>），通过 <code>load_world("...?GAME=CARLA")</code> 切换至纯 <code>CarlaGameMode</code> 恢复第三人称追尾视角。</li>
 </ul>
+<p>若仍不跟随，检查 <code>carla.synchronous_mode: True</code> 和 <code>carla.passive: False</code>，以及 AirSim 主机和端口（默认 <code>127.0.0.1:41451</code>）。确保场景内只有一个 <code>airsim.drone</code>，并检查日志是否出现 <code>AirSim drone follower connected</code>。详见 <a href="../OpenHUTB_Apollo8/">固定起点和跟随模式说明</a>。</p>
 <h3 id="20-dreamview-长期停留在-please-send-car-initial-position-and-map-data左侧菜单置灰">20. Dreamview 长期停留在 <code>Please send car initial position and map data.</code>，左侧菜单置灰</h3>
 <ul>
 <li><strong>现象 / 日志</strong>：即使 <code>cyber_channel</code> 已确认持续输出 <code>/apollo/localization/pose</code> 与 <code>/apollo/canbus/chassis</code>，新打开或强制刷新 Dreamview 后仍只显示大 Logo 与 <code>Please send car initial position and map data.</code>，<code>Layer Menu</code> 与 <code>Route Editing</code> 不可点。</li>
