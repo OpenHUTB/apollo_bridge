@@ -1,5 +1,4 @@
 site_name: 仿真桥
-- Apollo 实车文档与使用: 'Apollo_real_vehicle.md'
 # 参考链接：https://blog.csdn.net/m0_63203517/article/details/129765689
 
 #repo_url: https://github.com/carla-simulator/carla
@@ -68,6 +67,7 @@ nav:
 - 网络与部署原理: 'deployment_introduction.md'
 - Apollo 12 与 OpenHUTB 适配: 'configuration_apollo12.md'
 - WSL2 复现与评审记录: 'PR3_reproduction_review.md'
+- Apollo 实车文档与使用: 'Apollo_real_vehicle.md'
 
 # - mdx_math 用于行内公式显示
 markdown_extensions:
